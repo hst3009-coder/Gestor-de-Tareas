@@ -16,6 +16,9 @@ const config = {
   appId: env.VITE_FIREBASE_APP_ID as string | undefined,
 };
 
+/** Base de Firestore con nombre (por ejemplo gestor-de-tareas). Vacío = la base (default). */
+const databaseId = (env.VITE_FIREBASE_DATABASE_ID as string | undefined)?.trim() || undefined;
+
 /** Con VITE_FIREBASE_EMULATORS=true se usa el emulador local de Firebase (para probar sin tocar la nube). */
 const useEmulators = env.VITE_FIREBASE_EMULATORS === 'true';
 
@@ -28,7 +31,7 @@ export function firebase(): { app: FirebaseApp; auth: Auth; firestore: Firestore
   if (!services) {
     const app = initializeApp(config);
     const auth = getAuth(app);
-    const firestore = getFirestore(app);
+    const firestore = databaseId ? getFirestore(app, databaseId) : getFirestore(app);
     if (useEmulators) {
       connectAuthEmulator(auth, 'http://127.0.0.1:9099', { disableWarnings: true });
       connectFirestoreEmulator(firestore, '127.0.0.1', 8080);

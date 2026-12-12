@@ -27,9 +27,9 @@ La conexión ya está programada; solo falta tu proyecto de Firebase.
 
 1. En la [consola de Firebase](https://console.firebase.google.com/), crea un proyecto y dentro una **app web**.
 2. **Authentication → Sign-in method:** activa **Google**. En **Settings → Authorized domains** debe estar `localhost` (viene por defecto) y, cuando la publiques, el dominio donde quede.
-3. **Firestore Database:** créala en modo producción.
-4. Copia `.env.example` a `.env.local` y pega los valores de la app web (Configuración del proyecto → Tus apps). Ese archivo no se sube a GitHub.
-5. Publica las reglas: `npx firebase-tools deploy --only firestore:rules` (o pega `firestore.rules` en la consola, pestaña Reglas).
+3. **Firestore Database:** crea una base aparte llamada `gestor-de-tareas` en modo producción, para no tocar otras apps del mismo proyecto. (Si usas la `(default)`, deja vacío `VITE_FIREBASE_DATABASE_ID` y quita `"database"` de `firebase.json`.)
+4. Copia `.env.example` a `.env.local` y pega los valores de la app web (Configuración del proyecto → Tus apps), con `VITE_FIREBASE_DATABASE_ID=gestor-de-tareas`. Ese archivo no se sube a GitHub.
+5. Publica las reglas solo en esa base: `npx firebase-tools deploy --only firestore:rules` (`firebase.json` ya apunta a `gestor-de-tareas`), o pega `firestore.rules` en la consola, pestaña Reglas de esa base.
 6. `npm run dev`, abre el botón de cuenta (abajo a la izquierda en la PC, en **Espacios** en el celular) y entra con Google.
 
 Cómo funciona:
