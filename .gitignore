@@ -6,3 +6,6 @@ dist
 *.log
 .DS_Store
 *.tsbuildinfo
+.firebase/
+firebase-debug.log
+firestore-debug.log

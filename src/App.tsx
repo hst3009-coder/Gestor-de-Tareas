@@ -26,6 +26,10 @@ export default function App() {
 
   useEffect(() => {
     void ensureSeed();
+    // Atajos del ícono instalado (mantener pulsado en Android): "Agregar tarea" y "Hoy".
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('agregar') === '1') setCapture(true);
+    if (params.has('agregar') || params.has('pagina')) window.history.replaceState(null, '', window.location.pathname);
   }, []);
 
   // Ctrl K / Cmd K abre la captura rápida desde cualquier pantalla.

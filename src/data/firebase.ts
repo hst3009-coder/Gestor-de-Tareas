@@ -2,8 +2,8 @@
 // Sin configuración, la app funciona igual pero solo guarda en este dispositivo.
 
 import { initializeApp, type FirebaseApp } from 'firebase/app';
-import { getAuth, type Auth } from 'firebase/auth';
-import { getFirestore, type Firestore } from 'firebase/firestore';
+import { connectAuthEmulator, getAuth, type Auth } from 'firebase/auth';
+import { connectFirestoreEmulator, getFirestore, type Firestore } from 'firebase/firestore';
 
 const env = import.meta.env;
 
@@ -16,12 +16,24 @@ const config = {
   appId: env.VITE_FIREBASE_APP_ID as string | undefined,
 };
 
+/** Con VITE_FIREBASE_EMULATORS=true se usa el emulador local de Firebase (para probar sin tocar la nube). */
+const useEmulators = env.VITE_FIREBASE_EMULATORS === 'true';
+
 export const isFirebaseConfigured = Boolean(config.apiKey && config.projectId && config.appId);
 
-let app: FirebaseApp | null = null;
+let services: { app: FirebaseApp; auth: Auth; firestore: Firestore } | null = null;
 
 export function firebase(): { app: FirebaseApp; auth: Auth; firestore: Firestore } | null {
   if (!isFirebaseConfigured) return null;
-  app ??= initializeApp(config);
-  return { app, auth: getAuth(app), firestore: getFirestore(app) };
+  if (!services) {
+    const app = initializeApp(config);
+    const auth = getAuth(app);
+    const firestore = getFirestore(app);
+    if (useEmulators) {
+      connectAuthEmulator(auth, 'http://127.0.0.1:9099', { disableWarnings: true });
+      connectFirestoreEmulator(firestore, '127.0.0.1', 8080);
+    }
+    services = { app, auth, firestore };
+  }
+  return services;
 }

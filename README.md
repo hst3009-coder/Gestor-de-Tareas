@@ -23,13 +23,30 @@ Sin más configuración, todo se guarda en el navegador de ese dispositivo.
 
 ## Sincronizar PC y celular (Firebase)
 
-1. Crea un proyecto en Firebase y una app web.
-2. Activa **Authentication → Google** y **Firestore**.
-3. Copia `.env.example` a `.env.local` y llena los valores de tu app web. Ese archivo no se sube a GitHub.
-4. Publica las reglas de `firestore.rules` (cada usuario solo puede leer y escribir lo suyo).
-5. En la app, abre el botón de cuenta (abajo a la izquierda, o en **Espacios** en el celular) y entra con Google.
+La conexión ya está programada; solo falta tu proyecto de Firebase.
 
-Cada cambio se guarda primero en el dispositivo y luego se sube a `users/{tu-uid}/…`. Si editas lo mismo en dos lugares, gana la edición más reciente.
+1. En la [consola de Firebase](https://console.firebase.google.com/), crea un proyecto y dentro una **app web**.
+2. **Authentication → Sign-in method:** activa **Google**. En **Settings → Authorized domains** debe estar `localhost` (viene por defecto) y, cuando la publiques, el dominio donde quede.
+3. **Firestore Database:** créala en modo producción.
+4. Copia `.env.example` a `.env.local` y pega los valores de la app web (Configuración del proyecto → Tus apps). Ese archivo no se sube a GitHub.
+5. Publica las reglas: `npx firebase-tools deploy --only firestore:rules` (o pega `firestore.rules` en la consola, pestaña Reglas).
+6. `npm run dev`, abre el botón de cuenta (abajo a la izquierda en la PC, en **Espacios** en el celular) y entra con Google.
+
+Cómo funciona:
+
+- Cada cambio se guarda primero en el dispositivo y luego se sube a `users/{tu-uid}/…`. Sin internet sigue funcionando y sube todo al volver.
+- Solo sube después de leer lo que ya hay en la nube, y si editas lo mismo en dos lugares gana la edición más reciente.
+- La primera vez que entras en un dispositivo, lo que ya tenías ahí pasa a tu cuenta. Si después entra otra cuenta en ese mismo dispositivo, se borra lo local de la anterior y se baja lo de la nueva.
+- Si sales con cambios sin subir, la app te avisa antes.
+
+Para probar sin tocar la nube: pon `VITE_FIREBASE_EMULATORS=true` en `.env.local` y corre `npx firebase-tools emulators:start` (necesita Java).
+
+## Instalarla en el celular
+
+La app ya es instalable (PWA): tiene ícono, abre a pantalla completa y funciona sin internet. Esto aplica cuando esté publicada en una dirección `https`.
+
+- **iPhone:** ábrela en Safari → Compartir → **Agregar a pantalla de inicio**.
+- **Android:** ábrela en Chrome → menú → **Instalar app**. Manteniendo pulsado el ícono salen los atajos **Hoy** y **Agregar tarea**.
 
 ## Comandos
 
@@ -52,4 +69,5 @@ npm run build       # versión para publicar, en dist/
 - Vistas Galería, Línea de tiempo y Gráfico.
 - Arrastrar tarjetas del tablero con el dedo en el celular (en la PC ya se arrastran).
 - Cerrar una tarea sola cuando su lista de to-do llegue al 100%.
-- Publicar la app (por ejemplo en Firebase Hosting) e instalarla en el celular como app.
+- Publicar la app en Firebase Hosting (`firebase.json` ya está listo, falta tu proyecto).
+- App de Android empaquetada con Capacitor y su widget de pantalla de inicio con las tareas de Hoy.

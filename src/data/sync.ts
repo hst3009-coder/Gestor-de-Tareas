@@ -7,6 +7,7 @@ import { shouldApplyRemote } from '../domain/merge';
 import type { Synced } from '../domain/types';
 import { db, TABLES, type TableName } from './db';
 import { onLocalChange } from './repo';
+import { ensureSeed } from './seed';
 
 export type SyncState = 'local' | 'connecting' | 'synced' | 'pending' | 'offline' | 'error';
 
@@ -58,8 +59,56 @@ async function pushDirty(fs: Firestore, uid: string): Promise<void> {
   }
 }
 
+/**
+ * Deja el dispositivo listo para la cuenta `uid` antes de sincronizar.
+ * - Primera vez que se entra en este dispositivo: lo que ya había aquí pasa a esa cuenta (se sube).
+ * - Misma cuenta de antes: no cambia nada.
+ * - Otra cuenta: se borra lo local (era de la otra persona y ya está en su nube) y se baja lo de esta cuenta.
+ * Devuelve true si tuvo que borrar.
+ */
+export async function prepareLocalFor(uid: string): Promise<boolean> {
+  const owner = (await db.meta.get('owner'))?.value as string | undefined;
+  if (owner === uid) return false;
+  if (!owner) {
+    await db.meta.put({ key: 'owner', value: uid });
+    return false;
+  }
+  await db.transaction('rw', [...TABLES.map((t) => db.table(t)), db.meta], async () => {
+    for (const t of TABLES) await db.table(t).clear();
+    await db.meta.delete('seeded');
+    await db.meta.put({ key: 'owner', value: uid });
+  });
+  await ensureSeed();
+  return true;
+}
+
+/** Cambios hechos en este dispositivo que todavía no están en la nube. */
+export async function pendingCount(): Promise<number> {
+  let n = 0;
+  for (const t of TABLES) n += await db.table(t).where('dirty').equals(1).count();
+  return n;
+}
+
 export function startSync(fs: Firestore, uid: string): () => void {
   setState('connecting');
+  let stopped = false;
+  let stop: (() => void) | null = null;
+  prepareLocalFor(uid)
+    .then(() => {
+      if (!stopped) stop = listen(fs, uid);
+    })
+    .catch((err) => {
+      console.error('No se pudo preparar el dispositivo', err);
+      setState('error');
+    });
+  return () => {
+    stopped = true;
+    stop?.();
+    setState('local');
+  };
+}
+
+function listen(fs: Firestore, uid: string): () => void {
   const loaded = new Set<TableName>();
   let ready = false;
   let pushing = false;
@@ -96,12 +145,14 @@ export function startSync(fs: Firestore, uid: string): () => void {
   const unsubs: Unsubscribe[] = TABLES.map((table) =>
     onSnapshot(
       collection(fs, 'users', uid, table),
+      { includeMetadataChanges: true },
       async (snap) => {
         for (const change of snap.docChanges()) {
           if (change.type === 'removed') continue; // los borrados viajan como deleted: true
           await applyRemote(table, change.doc.data() as Synced);
         }
-        loaded.add(table);
+        // Solo cuenta cuando la respuesta viene del servidor: así no se sube algo viejo encima de algo más nuevo.
+        if (!snap.metadata.fromCache) loaded.add(table);
         if (!ready && loaded.size === TABLES.length) {
           ready = true;
           void push();
@@ -115,7 +166,7 @@ export function startSync(fs: Firestore, uid: string): () => void {
   );
 
   const offLocal = onLocalChange(schedule);
-  const onOnline = () => void push();
+  const onOnline = () => (ready ? void push() : setState('connecting'));
   const onOffline = () => setState('offline');
   window.addEventListener('online', onOnline);
   window.addEventListener('offline', onOffline);
@@ -126,6 +177,5 @@ export function startSync(fs: Firestore, uid: string): () => void {
     offLocal();
     window.removeEventListener('online', onOnline);
     window.removeEventListener('offline', onOffline);
-    setState('local');
   };
 }

@@ -1,7 +1,7 @@
 import { GoogleAuthProvider, signInWithPopup, signInWithRedirect, signOut, type User } from 'firebase/auth';
 import { useState } from 'react';
 import { firebase } from '../data/firebase';
-import type { SyncState } from '../data/sync';
+import { pendingCount, type SyncState } from '../data/sync';
 import { Icon } from './icons';
 
 const SYNC_TEXT: Record<SyncState, string> = {
@@ -17,6 +17,9 @@ export async function signIn() {
   const fb = firebase();
   if (!fb) return;
   const provider = new GoogleAuthProvider();
+  // En el iPhone, abierta desde la pantalla de inicio, no se pueden abrir ventanas: se entra por redirección.
+  const standalone = window.matchMedia?.('(display-mode: standalone)').matches || (navigator as { standalone?: boolean }).standalone === true;
+  if (standalone) return signInWithRedirect(fb.auth, provider);
   try {
     await signInWithPopup(fb.auth, provider);
   } catch (e) {
@@ -74,6 +77,8 @@ export function AccountButton({ user, sync }: { user: User | null; sync: SyncSta
               type="button"
               className="menu-item"
               onClick={async () => {
+                const pending = await pendingCount();
+                if (pending > 0 && !window.confirm(`Hay ${pending} cambio(s) que todavía no se han subido a la nube. Si sales y entra otra cuenta en este dispositivo, se perderán. ¿Salir de todos modos?`)) return;
                 await signOut(firebase()!.auth);
                 setOpen(false);
               }}

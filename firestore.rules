@@ -1,9 +1,16 @@
 rules_version = '2';
-// Cada persona solo puede leer y escribir sus propios datos en users/{uid}/...
+// Cada persona solo puede leer y escribir sus propios datos en users/{uid}/{tabla}/{id}.
+// Nada se borra de verdad: los borrados viajan como deleted: true, así llegan a todos los dispositivos.
 service cloud.firestore {
   match /databases/{database}/documents {
-    match /users/{uid}/{document=**} {
-      allow read, write: if request.auth != null && request.auth.uid == uid;
+    match /users/{uid}/{table}/{id} {
+      allow read: if request.auth != null && request.auth.uid == uid;
+      allow create, update: if request.auth != null
+        && request.auth.uid == uid
+        && table in ['spaces', 'databases', 'rows', 'views']
+        && request.resource.data.id == id
+        && request.resource.data.updatedAt is number;
+      allow delete: if false;
     }
   }
 }
