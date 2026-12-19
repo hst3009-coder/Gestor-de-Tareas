@@ -19,6 +19,8 @@ function inline(text: string): ReactNode[] {
 }
 
 function Line({ raw }: { raw: string }) {
+  const image = raw.trim().match(/^!\[[^\]]*\]\((https?:\/\/[^)\s]+)\)/);
+  if (image) return <img src={image[1]} alt="" />;
   if (/<unknown\b/.test(raw)) return <p className="n-meta">[Contenido que solo se ve en Notion]</p>;
   const clean = raw.replace(/<\/?[a-z][^>]*>/gi, '').trim();
   if (!clean) return null;
@@ -67,7 +69,7 @@ function Append({ pageId, type, before, label, actions, onDone }: { pageId: stri
   );
 }
 
-export function PageContent({ pageId, actions }: { pageId: string; actions: Actions }) {
+export function PageContent({ pageId, actions, note }: { pageId: string; actions: Actions; note?: boolean }) {
   const { client, notify } = actions;
   const [page, setPage] = useState<{ markdown: string; truncated: boolean; blocks: Block[] | null } | null>(null);
   const [error, setError] = useState('');
@@ -115,6 +117,12 @@ export function PageContent({ pageId, actions }: { pageId: string; actions: Acti
       .finally(() => setBusy((ids) => ids.filter((x) => x !== id)));
   };
 
+  const files = page?.blocks?.flatMap((b) => {
+    const ref = b.file ?? b.pdf;
+    const url = ref?.file?.url ?? ref?.external?.url;
+    return url ? [{ id: b.id, url, name: ref?.name || (b.pdf ? 'Documento PDF' : 'Archivo') }] : [];
+  }) ?? [];
+
   return (
     <>
       {error && (
@@ -136,7 +144,7 @@ export function PageContent({ pageId, actions }: { pageId: string; actions: Acti
               </button>
             </p>
           )}
-          {page.blocks && <section className="n-content" aria-label="Checklist">
+          {page.blocks && (!note || todos.length > 0) && <section className="n-content" aria-label="Checklist">
             <div className="n-section">
               <h3>Checklist</h3>
               {todos.length > 0 && (
@@ -153,7 +161,7 @@ export function PageContent({ pageId, actions }: { pageId: string; actions: Acti
                   <li key={b.id}>
                     <button
                       type="button"
-                      className={`check ${checked ? 'on' : ''}`}
+                      className={`r-circle ${checked ? 'on' : ''}`}
                       aria-label={`${checked ? 'Desmarcar' : 'Marcar'} ${text}`}
                       aria-pressed={checked}
                       disabled={busy.includes(b.id)}
@@ -171,15 +179,40 @@ export function PageContent({ pageId, actions }: { pageId: string; actions: Acti
             {/* Una página cortada no permite confirmar lo agregado: se hace en Notion. */}
             {!page.truncated && <Append pageId={pageId} type="to_do" before={page.markdown} label="Agregar paso" actions={actions} onDone={load} />}
           </section>}
-          <section className="n-content" aria-label="Notas">
-            <div className="n-section">
-              <h3>Notas</h3>
-            </div>
+          {/* En una nota sin pasos solo se ofrece empezar el checklist. */}
+          {page.blocks && note && todos.length === 0 && !page.truncated && (
+            <Append pageId={pageId} type="to_do" before={page.markdown} label="Agregar paso" actions={actions} onDone={load} />
+          )}
+          <section className={`n-content ${note ? 'r-doc' : ''}`} aria-label="Notas">
+            {!note && (
+              <div className="n-section">
+                <h3>Notas</h3>
+              </div>
+            )}
+            <div className={note ? '' : 'r-bluebox'}>
+              {!note && <Icon name="clip" size={20} />}
+              <div>
+            {page.blocks?.map((b) => {
+              const url = b.audio?.file?.url ?? b.audio?.external?.url;
+              return url ? <audio key={b.id} controls preload="none" src={url} /> : null;
+            })}
             {(page.blocks ? withoutTodos(page.markdown) : page.markdown)
               .split('\n')
               .map((line, i) => (
                 <Line key={i} raw={line} />
               ))}
+              </div>
+            </div>
+            {files.length > 0 && (
+              <div className="r-files">
+                <h3>Adjuntos ({files.length})</h3>
+                {files.map((f) => (
+                  <a key={f.id} href={f.url} target="_blank" rel="noreferrer">
+                    <Icon name="clip" size={20} /> {f.name}
+                  </a>
+                ))}
+              </div>
+            )}
             {page.truncated && <p className="n-banner">La página no llegó completa: mírala en Notion.</p>}
             {!page.truncated && <Append pageId={pageId} type="paragraph" before={page.markdown} label="Agregar nota" actions={actions} onDone={load} />}
           </section>

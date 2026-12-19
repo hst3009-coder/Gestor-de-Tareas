@@ -23,10 +23,19 @@ export interface ClientOptions {
   sleep?: (ms: number) => Promise<void>;
 }
 
+export interface FileRef {
+  name?: string;
+  file?: { url: string };
+  external?: { url: string };
+}
+
 export interface Block {
   id: string;
   type: string;
   to_do?: { rich_text: { plain_text: string }[]; checked: boolean };
+  audio?: FileRef;
+  file?: FileRef;
+  pdf?: FileRef;
 }
 
 export interface QueryResult {
@@ -57,9 +66,10 @@ export function createClient({ token, fetchImpl, gapMs = 340, sleep = wait }: Cl
           headers: {
             Authorization: `Bearer ${token}`,
             'Notion-Version': NOTION_VERSION,
-            ...(body ? { 'Content-Type': 'application/json' } : {}),
+            // Con un archivo, el navegador pone su propio Content-Type.
+            ...(body && !(body instanceof FormData) ? { 'Content-Type': 'application/json' } : {}),
           },
-          body: body ? JSON.stringify(body) : undefined,
+          body: body instanceof FormData ? body : body ? JSON.stringify(body) : undefined,
         });
       } catch {
         throw new NotionError(0, 'No hay respuesta de Notion. Revisa tu conexión.');
@@ -134,8 +144,17 @@ export function createClient({ token, fetchImpl, gapMs = 340, sleep = wait }: Cl
 
     appendBlocks: (id: string, children: unknown[]) => request<unknown>('PATCH', `/blocks/${id}/children`, { children, position: { type: 'end' } }, false),
 
-    createPage: (dataSourceId: string, properties: Record<string, PropertyPatch>) =>
-      request<NotionPage>('POST', '/pages', { parent: { type: 'data_source_id', data_source_id: dataSourceId }, properties }, false),
+    /** Sube un archivo y devuelve su id; hay que adjuntarlo antes de una hora. */
+    async uploadFile(file: Blob, filename: string): Promise<string> {
+      const { id } = await request<{ id: string }>('POST', '/file_uploads', { filename, content_type: file.type }, false);
+      const form = new FormData();
+      form.append('file', file, filename);
+      await request<unknown>('POST', `/file_uploads/${id}/send`, form, false);
+      return id;
+    },
+
+    createPage: (dataSourceId: string, properties: Record<string, PropertyPatch>, children?: unknown[]) =>
+      request<NotionPage>('POST', '/pages', { parent: { type: 'data_source_id', data_source_id: dataSourceId }, properties, ...(children ? { children } : {}) }, false),
   };
 }
 

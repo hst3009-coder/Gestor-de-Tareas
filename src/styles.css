@@ -1641,7 +1641,7 @@ tr:hover .open-btn,
 .n-app .n-nav .n-plus:disabled { opacity: 0.45; }
 .n-app main { padding-bottom: calc(env(safe-area-inset-bottom) + 110px); }
 .n-toast { bottom: calc(env(safe-area-inset-bottom) + 100px); }
-.n-app > main:first-child > :first-child:not(.n-hero) { margin-top: calc(env(safe-area-inset-top) + 12px); }
+.n-app > main:first-child > :first-child:not(.r-hero):not(.r-top):not(.r-brand) { margin-top: calc(env(safe-area-inset-top) + 12px); }
 .n-sheet .n-titlefield > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .n-sheet .n-titlefield input { font-size: 22px; font-weight: 800; border-color: transparent; background: none; padding-inline: 0; width: 100%; }
 .n-sheet .n-prop { flex-direction: row; align-items: center; justify-content: space-between; gap: 12px; border-bottom: 1px solid var(--line); margin: 0; padding: 6px 0; }
@@ -1653,3 +1653,22 @@ tr:hover .open-btn,
 .n-todo { flex: 1; min-width: 0; padding: 10px 0; }
 .n-wide { width: 100%; justify-content: center; min-height: 48px; margin-top: 14px; }
 .n-sheet > .n-pill, .n-sheet-body > .n-pill { align-self: flex-start; display: inline-block; }
+.n-project { display: flex; flex-direction: column; gap: 6px; width: 100%; text-align: left; }
+.n-project.card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px 16px; margin-bottom: 10px; }
+.n-project-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.n-bar { display: block; height: 7px; border-radius: 99px; background: var(--soft); overflow: hidden; }
+.n-bar span { display: block; height: 100%; background: var(--accent); }
+.n-modes { display: grid; grid-template-columns: repeat(3, 1fr); background: var(--soft); border-radius: 99px; padding: 4px; margin-bottom: 8px; }
+.n-modes button { border: 0; background: none; border-radius: 99px; min-height: 36px; }
+.n-modes button.on { background: var(--accent); color: #fff; font-weight: 700; }
+.n-month { display: flex; align-items: center; justify-content: space-between; }
+.n-month h2 { margin: 0; font-size: 18px; text-transform: capitalize; }
+.n-month .btn { min-width: 44px; min-height: 44px; justify-content: center; }
+.n-cal { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 2px; text-align: center; }
+.n-weekday { color: var(--muted); font-size: 12px; padding: 4px 0; }
+.n-cal button { position: relative; border: 0; background: none; border-radius: 50%; aspect-ratio: 1; max-height: 56px; }
+.n-cal button.out { color: var(--muted); opacity: 0.55; }
+.n-cal button.today { font-weight: 800; color: var(--accent-text); }
+.n-cal button.sel { background: var(--accent); color: #fff; opacity: 1; }
+.n-cal button.busy::after { content: ''; position: absolute; left: 50%; bottom: 6px; width: 5px; height: 5px; margin-left: -2.5px; border-radius: 50%; background: currentColor; }
+.n-content audio { width: 100%; }

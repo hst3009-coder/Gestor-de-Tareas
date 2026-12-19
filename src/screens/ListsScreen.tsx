@@ -50,10 +50,10 @@ export function Add({ ds, schema, props, label, actions }: { ds: string; schema:
   );
 }
 
-function Back({ title, onBack }: { title: string; onBack: () => void }) {
+export function Back({ title, onBack, label = 'Volver a Listas' }: { title: string; onBack: () => void; label?: string }) {
   return (
     <div className="n-back">
-      <button type="button" className="btn ghost" aria-label="Volver a Listas" onClick={onBack}>
+      <button type="button" className="btn ghost" aria-label={label} onClick={onBack}>
         <Icon name="chevronLeft" />
       </button>
       <h2>{title}</h2>

@@ -4,6 +4,7 @@ import { createRoot } from 'react-dom/client';
 import App from './App';
 import { listenBack } from './screens/back';
 import './styles.css';
+import './look.css';
 
 listenBack();
 

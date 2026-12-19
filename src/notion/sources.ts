@@ -28,9 +28,11 @@ export const NOTES_ID = '1b643338-cae9-82e6-a5ee-87d0641d670d';
 
 export const NOTES: Source = { id: NOTES_ID, kind: 'nota', label: 'Notas', dateProp: '', tagProp: 'Tipo' };
 
+export const EVENTS_ID = '40843338-cae9-820e-b37e-0722c69196cb';
+
 export const SOURCES: Source[] = [
   { id: TASKS_ID, kind: 'tarea', label: 'Tareas', statusProp: 'Estado', dateProp: 'Fecha límite', tagProp: 'Área' },
-  { id: '40843338-cae9-820e-b37e-0722c69196cb', kind: 'evento', label: 'Eventos', statusProp: 'Estado', dateProp: 'Fecha', tagProp: 'Tipo' },
+  { id: EVENTS_ID, kind: 'evento', label: 'Eventos', statusProp: 'Estado', dateProp: 'Fecha', tagProp: 'Tipo' },
   { id: '45643338-cae9-8260-95d0-878480ad0eda', kind: 'proyecto', label: 'Proyectos', statusProp: 'Estado', dateProp: 'Fecha objetivo', tagProp: 'Área' },
   {
     id: LISTS_ID,
@@ -85,6 +87,9 @@ const RANK: Record<string, number> = { Alta: 0, Media: 1, Baja: 2 };
 export function byPriority(items: Item[]): Item[] {
   return sortItems(items).sort((a, b) => (RANK[a.priority ?? ''] ?? 3) - (RANK[b.priority ?? ''] ?? 3));
 }
+
+/** El orden de la pantalla Tareas: por día y, dentro del día, por prioridad. */
+export const byDayAndPriority = (items: Item[]): Item[] => byPriority(items).sort((a, b) => (a.day ?? '9999').localeCompare(b.day ?? '9999'));
 
 /** De las tareas con fecha de hoy, cuántas ya están hechas. */
 export function todayProgress(tasks: NotionPage[], schema: NotionSchema | undefined, today: string) {

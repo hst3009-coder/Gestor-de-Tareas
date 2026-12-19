@@ -1,10 +1,13 @@
 import { useState } from 'react';
-import { longDate, todayISO } from '../domain/dates';
+import { todayISO } from '../domain/dates';
 import { titleOf, type NotionPage, type NotionSchema } from '../notion/model';
 import { byPriority, forToday, sortItems, type Item, type Source } from '../notion/sources';
+import { Landscape } from '../ui/art';
 import { Icon } from '../ui/icons';
 import type { Actions } from './context';
-import { ItemRow, KIND, when } from './Row';
+import { noteLook } from './look';
+import { usePreview } from './preview';
+import { KIND, PriorityRow } from './Row';
 
 interface Props {
   items: Item[];
@@ -18,41 +21,61 @@ interface Props {
   onOpen: (id: string) => void;
   onGo: (tab: 'tareas' | 'notas') => void;
   onSettings: () => void;
+  onCapture: () => void;
 }
 
 const plain = (s: string) => s.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase();
 
-export function HomeScreen({ items, notes, everything, progress, schemas, actions, loading, onOpen, onGo, onSettings }: Props) {
+function RecentNote({ page, actions, onOpen }: { page: NotionPage; actions: Actions; onOpen: (id: string) => void }) {
+  const preview = usePreview(actions.client, page.id);
+  const type = page.properties['Tipo']?.select?.name;
+  return (
+    <button type="button" className="r-recent" onClick={() => onOpen(page.id)}>
+      <span className="r-emoji" aria-hidden="true">
+        {noteLook(type).emoji}
+      </span>
+      <span className="r-recent-text">
+        <strong>{titleOf(page) || 'Sin título'}</strong>
+        <span>{preview?.text || type || 'Nota'}</span>
+      </span>
+      {preview?.image && <img src={preview.image} alt="" />}
+    </button>
+  );
+}
+
+export function HomeScreen({ items, notes, everything, progress, schemas, actions, loading, onOpen, onGo, onSettings, onCapture }: Props) {
   const [query, setQuery] = useState('');
   const today = todayISO();
   const current = forToday(sortItems(items), today);
-  const top = byPriority(items.filter((i) => i.source.kind !== 'proyecto')).slice(0, 4);
-  const recent = [...notes].sort((a, b) => b.created_time.localeCompare(a.created_time)).slice(0, 3);
+  const top = byPriority(items.filter((i) => i.source.kind !== 'proyecto')).slice(0, 3);
+  const recent = [...notes].sort((a, b) => b.created_time.localeCompare(a.created_time)).slice(0, 1);
   const found = query.trim() ? everything.filter((x) => plain(titleOf(x.page)).includes(plain(query.trim()))).slice(0, 30) : null;
 
   return (
     <>
-      <header className="n-hero">
-        <div>
-          <h1>Hola, Halid</h1>
-          <p>{longDate(today)}</p>
-        </div>
-        <button type="button" className="btn ghost" aria-label="Ajustes" onClick={onSettings}>
-          <Icon name="settings" />
+      <header className="r-hero">
+        <Landscape />
+        <button type="button" className="r-icon r-gear" aria-label="Ajustes" onClick={onSettings}>
+          <Icon name="gear" size={26} />
         </button>
-        <input className="input n-search" type="search" aria-label="Buscar" placeholder="Buscar tareas, notas o listas…" value={query} onChange={(e) => setQuery(e.target.value)} />
+        <h1>Hola, Halid 👋</h1>
+        <p>¿Listo para ser productivo hoy?</p>
+        <label className="r-search">
+          <Icon name="search" size={22} />
+          <input type="search" aria-label="Buscar" placeholder="Buscar tareas, notas o ideas..." value={query} onChange={(e) => setQuery(e.target.value)} />
+        </label>
       </header>
 
       {found ? (
-        <ul className="n-list">
+        <ul className="r-list">
           {found.map(({ source, page }) => (
-            <li key={page.id}>
-              <span className="n-slot">
-                <Icon name={KIND[source.kind].icon} size={17} />
+            <li key={page.id} className="r-line">
+              <span className="r-line-icon">
+                <Icon name={KIND[source.kind].icon} size={20} />
               </span>
-              <button type="button" className="n-row" onClick={() => onOpen(page.id)}>
-                <span className="n-title">{titleOf(page) || 'Sin título'}</span>
-                <span className="n-meta">{page.properties['Lista']?.select?.name ?? source.label}</span>
+              <button type="button" onClick={() => onOpen(page.id)}>
+                <span className="r-title">{titleOf(page) || 'Sin título'}</span>
+                <span className="r-sub">{page.properties['Lista']?.select?.name ?? source.label}</span>
               </button>
             </li>
           ))}
@@ -60,64 +83,54 @@ export function HomeScreen({ items, notes, everything, progress, schemas, action
         </ul>
       ) : (
         <>
-          <div className="n-stats">
-            <button type="button" className="n-stat blue" onClick={() => onGo('tareas')}>
-              <Icon name="calendar" size={22} />
+          <div className="r-stats">
+            <button type="button" className="r-stat blue" onClick={() => onGo('tareas')}>
+              <span className="r-stat-icon">
+                <Icon name="calendarDots" size={30} />
+              </span>
               <span>
                 <strong>Hoy</strong>
-                {current.length} por atender
+                {current.length} {current.length === 1 ? 'tarea' : 'tareas'}
               </span>
             </button>
-            <div className="n-stat green">
-              <Icon name="check" size={22} />
+            <div className="r-stat green">
+              <span className="r-stat-icon">
+                <Icon name="check" size={20} stroke={3} color="#fff" />
+              </span>
               <span>
                 <strong>Completadas</strong>
-                {progress.done} de {progress.total} de hoy
+                {progress.done} de {progress.total}
               </span>
             </div>
           </div>
 
-          {current.length > 0 && (
-            <div className="n-carousel" aria-label="Para hoy">
-              {current.map((item) => (
-                <button type="button" key={item.page.id} className={`n-card ${item.day! < today ? 'late' : ''}`} onClick={() => onOpen(item.page.id)}>
-                  <span className="n-kind">
-                    <Icon name={KIND[item.source.kind].icon} size={15} />
-                    {KIND[item.source.kind].label}
-                  </span>
-                  <strong>{item.title || 'Sin título'}</strong>
-                  <span className="n-meta">{when(item, today)}</span>
-                </button>
-              ))}
-            </div>
-          )}
-
-          <div className="n-section">
+          <div className="r-section">
             <h2>Prioridades</h2>
             <button type="button" onClick={() => onGo('tareas')}>
-              Ver todas
+              Ver todas <Icon name="chevronRight" size={14} />
             </button>
           </div>
-          <ul className="n-list">
+          <ul className="r-list">
             {top.map((item) => (
-              <ItemRow key={item.page.id} item={item} today={today} schema={schemas.get(item.source.id)} actions={actions} onOpen={onOpen} />
+              <PriorityRow key={item.page.id} item={item} today={today} schema={schemas.get(item.source.id)} actions={actions} onOpen={onOpen} />
             ))}
           </ul>
           {top.length === 0 && <p className="empty">{loading ? 'Cargando desde Notion…' : 'No hay nada pendiente.'}</p>}
 
-          <div className="n-section">
+          <div className="r-section">
             <h2>Notas recientes</h2>
             <button type="button" onClick={() => onGo('notas')}>
-              Ver todas
+              Ver todas <Icon name="chevronRight" size={14} />
             </button>
           </div>
           {recent.map((page) => (
-            <button type="button" key={page.id} className="n-note-line" onClick={() => onOpen(page.id)}>
-              <strong>{titleOf(page) || 'Sin título'}</strong>
-              <span className="n-meta">{page.properties['Tipo']?.select?.name}</span>
-            </button>
+            <RecentNote key={page.id} page={page} actions={actions} onOpen={onOpen} />
           ))}
           {recent.length === 0 && <p className="empty">{loading ? 'Cargando desde Notion…' : 'Aún no hay notas.'}</p>}
+
+          <button type="button" className="r-cta r-floating" onClick={onCapture}>
+            <Icon name="plus" size={22} /> Capturar algo rápido
+          </button>
         </>
       )}
     </>

@@ -89,6 +89,7 @@ export const patch = {
   number: (v: number | null): PropertyPatch => ({ number: v }),
   url: (v: string): PropertyPatch => ({ url: v || null }),
   date: (v: DateValue | null): PropertyPatch => ({ date: v }),
+  relation: (ids: string[]): PropertyPatch => ({ relation: ids.map((id) => ({ id })) }),
 };
 
 /** Nombres de las opciones del grupo "completado" de una propiedad de estado. */

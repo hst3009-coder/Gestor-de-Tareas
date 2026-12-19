@@ -6,9 +6,18 @@ import { create } from '../notion/store';
 import { errorText, type Actions } from './context';
 import { Sheet } from './Sheet';
 
-export function AddTask({ schema, actions, onClose }: { schema: NotionSchema; actions: Actions; onClose: () => void }) {
-  const [title, setTitle] = useState('');
-  const [date, setDate] = useState(todayISO());
+interface Props {
+  schema: NotionSchema;
+  actions: Actions;
+  onClose: () => void;
+  initialTitle?: string;
+  initialDate?: string;
+  onCreated?: () => void;
+}
+
+export function AddTask({ schema, actions, onClose, initialTitle = '', initialDate, onCreated }: Props) {
+  const [title, setTitle] = useState(initialTitle);
+  const [date, setDate] = useState(initialDate ?? todayISO());
   const [area, setArea] = useState('');
   const [priority, setPriority] = useState('');
   const [saving, setSaving] = useState(false);
@@ -26,6 +35,7 @@ export function AddTask({ schema, actions, onClose }: { schema: NotionSchema; ac
     try {
       await create(actions.client, TASKS_ID, 'Tarea', name, props);
       actions.notify(`Creada: ${name}`);
+      onCreated?.();
       onClose();
     } catch (err) {
       setFailed(errorText(err));
