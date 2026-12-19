@@ -14,6 +14,10 @@ import { errorText, type Actions, type Notify } from './screens/context';
 import { ItemSheet } from './screens/ItemSheet';
 import { ListsScreen, type ListRef } from './screens/ListsScreen';
 import { Settings } from './screens/Settings';
+import { Appearance } from './screens/Appearance';
+import { usePrefs } from './screens/prefs';
+import { syncNotifications, upcoming, useReminders } from './screens/reminders';
+import { RemindersSheet } from './screens/RemindersSheet';
 import { HomeScreen } from './screens/HomeScreen';
 import { MoreScreen } from './screens/MoreScreen';
 import { NotesScreen } from './screens/NotesScreen';
@@ -22,12 +26,12 @@ import { Icon } from './ui/icons';
 
 const TOKEN_KEY = 'notion-token';
 const ALL = [...SOURCES, NOTES, RECIPES];
-/** El del centro es Calendario en Inicio y el botón de capturar en el resto. */
+/** En Inicio van estas cinco; en el resto, el botón de capturar ocupa el centro. */
 const NAV = [
   { id: 'inicio', label: 'Inicio', icon: 'home' },
   { id: 'tareas', label: 'Tareas', icon: 'task' },
-  { id: 'calendario', label: 'Calendario', icon: 'calendarDots' },
   { id: 'notas', label: 'Notas', icon: 'doc' },
+  { id: 'calendario', label: 'Calendario', icon: 'calendarDots' },
   { id: 'mas', label: 'Más', icon: 'dots4' },
 ] as const;
 const TITLES = { inicio: 'Inicio', tareas: 'Tareas', notas: 'Notas', mas: 'Más', listas: 'Listas', proyectos: 'Proyectos', calendario: 'Calendario', capturar: 'Capturar' };
@@ -37,26 +41,10 @@ const SUB = ['listas', 'proyectos'];
 const WITH_HEADER = ['mas', 'listas'];
 type Tab = keyof typeof TITLES;
 
-function useTheme() {
-  const [dark, setDark] = useState(() => {
-    const saved = localStorage.getItem('theme');
-    // Claro por defecto, como el diseño; el modo oscuro se elige en Más.
-    return saved === 'dark';
-  });
-  useEffect(() => {
-    document.documentElement.dataset.theme = dark ? 'dark' : 'light';
-    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#0E1220' : '#F7F8FC');
-  }, [dark]);
-  const toggle = () =>
-    setDark((d) => {
-      localStorage.setItem('theme', d ? 'light' : 'dark');
-      return !d;
-    });
-  return [dark, toggle] as const;
-}
-
 export default function App() {
-  const [dark, toggleTheme] = useTheme();
+  const [prefs, setPrefs] = usePrefs();
+  const [panel, setPanel] = useState<'apariencia' | 'avisos' | null>(null);
+  const reminders = useReminders();
   const [token, setToken] = useState(() => localStorage.getItem(TOKEN_KEY) ?? '');
   const client = useMemo(() => createClient({ token }), [token]);
   const [settings, setSettings] = useState(!token);
@@ -142,6 +130,16 @@ export default function App() {
   const items = all.filter((x) => SOURCES.includes(x.source) && isOpen(x.source, x.page, x.schema)).map((x) => toItem(x.source, x.page));
   const titles = new Map(all.map((x) => [x.page.id, titleOf(x.page)]));
   const open = all.find((x) => x.page.id === selected);
+  const due = upcoming(
+    items.map((i) => ({ id: i.page.id, title: i.title, start: i.page.properties[i.source.dateProp]?.date?.start ?? null })),
+    reminders,
+  );
+  const dueKey = JSON.stringify(due.map((d) => [d.id, d.title, d.at.getTime()]));
+  const loaded = !!data;
+  useEffect(() => {
+    // Hasta leer la copia local no se sabe qué hay: no se cancela nada.
+    if (loaded) void syncNotifications(due);
+  }, [dueKey, loaded, reminders]);
   const tasksSchema = schemas.get(TASKS_ID);
   const relatedTasks = (note: NotionPage) => {
     const projectId = (note.properties['Proyecto'] as { relation?: { id: string }[] } | undefined)?.relation?.[0]?.id;
@@ -191,6 +189,7 @@ export default function App() {
             onGo={setTab}
             onSettings={() => setSettings(true)}
             onCapture={() => setTab('capturar')}
+            prefs={prefs}
           />
         ) : tab === 'capturar' ? (
           <CaptureScreen
@@ -201,6 +200,7 @@ export default function App() {
             onOpen={setSelected}
             onTask={(title, onCreated) => setAdding({ title, onCreated })}
             onAll={() => setTab('tareas')}
+            onBell={() => setPanel('avisos')}
           />
         ) : tab === 'tareas' ? (
           <TasksScreen items={items} doneToday={todayProgress(pagesOf(TASKS_ID), tasksSchema, todayISO()).done} schemas={schemas} actions={actions} loading={loading} onOpen={setSelected} />
@@ -219,14 +219,13 @@ export default function App() {
               setOrigin('mas');
               setTab('calendario');
             }}
-            dark={dark}
             loading={loading}
             onLists={() => {
               setList(null);
               setTab('listas');
             }}
             onRefresh={() => void sync()}
-            onTheme={toggleTheme}
+            onAppearance={() => setPanel('apariencia')}
             onSettings={() => setSettings(true)}
           />
         ) : tab === 'proyectos' ? (
@@ -250,6 +249,7 @@ export default function App() {
             loading={loading}
             onOpen={setSelected}
             onAdd={(date) => setAdding({ date })}
+            dots={prefs.dots}
           />
         ) : (
           <ListsScreen
@@ -267,7 +267,7 @@ export default function App() {
       </main>
 
       <nav className="bottom-nav n-nav" aria-label="Secciones">
-        {NAV.map((t) => {
+        {(tab === 'inicio' ? NAV : [NAV[0], NAV[1], NAV[3], NAV[2], NAV[4]]).map((t) => {
           if (t.id === 'calendario' && tab !== 'inicio') {
             return (
               <button type="button" key="capturar" className="n-plus" aria-label="Capturar" disabled={!token} onClick={() => {
@@ -305,6 +305,17 @@ export default function App() {
         />
       )}
       {adding && tasksSchema && <AddTask schema={tasksSchema} actions={actions} initialTitle={adding.title} initialDate={adding.date} onCreated={adding.onCreated} onClose={() => setAdding(null)} />}
+      {panel === 'apariencia' && <Appearance prefs={prefs} onChange={setPrefs} actions={actions} onClose={() => setPanel(null)} />}
+      {panel === 'avisos' && (
+        <RemindersSheet
+          due={due}
+          onClose={() => setPanel(null)}
+          onOpen={(id) => {
+            setPanel(null);
+            setSelected(id);
+          }}
+        />
+      )}
       {settings && <Settings token={token} onSave={saveToken} onClose={() => setSettings(false)} />}
       {toast && (
         <div className="n-toast" role="status">

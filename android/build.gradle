@@ -27,3 +27,17 @@ allprojects {
 task clean(type: Delete) {
     delete rootProject.buildDir
 }
+
+// Algunos complementos piden exactamente Java 21. Con un Java más nuevo (el de Android Studio)
+// se usa ese, generando el mismo código para 21.
+if (JavaVersion.current() != JavaVersion.VERSION_21) {
+    subprojects {
+        afterEvaluate { project ->
+            def kotlin = project.extensions.findByName('kotlin')
+            if (kotlin != null) {
+                kotlin.jvmToolchain(JavaVersion.current().majorVersion.toInteger())
+                kotlin.compilerOptions.jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_21)
+            }
+        }
+    }
+}

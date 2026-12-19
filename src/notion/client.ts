@@ -144,6 +144,8 @@ export function createClient({ token, fetchImpl, gapMs = 340, sleep = wait }: Cl
 
     appendBlocks: (id: string, children: unknown[]) => request<unknown>('PATCH', `/blocks/${id}/children`, { children, position: { type: 'end' } }, false),
 
+    deleteBlock: (blockId: string) => request<unknown>('DELETE', `/blocks/${blockId}`),
+
     /** Sube un archivo y devuelve su id; hay que adjuntarlo antes de una hora. */
     async uploadFile(file: Blob, filename: string): Promise<string> {
       const { id } = await request<{ id: string }>('POST', '/file_uploads', { filename, content_type: file.type }, false);

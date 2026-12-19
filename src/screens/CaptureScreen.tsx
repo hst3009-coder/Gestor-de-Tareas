@@ -4,9 +4,10 @@ import { patch, type NotionSchema, type PropertyPatch } from '../notion/model';
 import { EVENTS_ID, NOTES_ID, type Item } from '../notion/sources';
 import { create } from '../notion/store';
 import { Logo } from '../ui/art';
+import { ColorIcon } from '../ui/color';
 import { Icon } from '../ui/icons';
 import { errorText, type Actions } from './context';
-import { iconFor } from './look';
+import { iconFor, inboxLook } from './look';
 import { VoiceNotes } from './VoiceNotes';
 
 interface Props {
@@ -18,11 +19,12 @@ interface Props {
   onOpen: (id: string) => void;
   onTask: (title: string, clear: () => void) => void;
   onAll: () => void;
+  onBell: () => void;
 }
 
 const titleProp = (schema: NotionSchema) => Object.keys(schema.properties).find((k) => schema.properties[k].type === 'title')!;
 
-export function CaptureScreen({ inbox, noteSchema, eventSchema, actions, onOpen, onTask, onAll }: Props) {
+export function CaptureScreen({ inbox, noteSchema, eventSchema, actions, onOpen, onTask, onAll, onBell }: Props) {
   const [text, setText] = useState('');
   const [saving, setSaving] = useState(false);
 
@@ -50,6 +52,9 @@ export function CaptureScreen({ inbox, noteSchema, eventSchema, actions, onOpen,
           <h1>Gestor de Tareas</h1>
           <p>Piensa. Organiza. Avanza.</p>
         </div>
+        <button type="button" className="r-icon" aria-label="Recordatorios" onClick={onBell}>
+          <Icon name="bell" size={26} />
+        </button>
       </header>
 
       <section className="r-capture">
@@ -57,14 +62,14 @@ export function CaptureScreen({ inbox, noteSchema, eventSchema, actions, onOpen,
         <input className="r-input" aria-label="Captura rápida" placeholder="Escribe una idea, tarea o nota..." value={text} onChange={(e) => setText(e.target.value)} />
         <div className="r-kinds">
           <button type="button" onClick={() => onTask(text.trim(), () => setText(''))}>
-            <span className="green">
-              <Icon name="check" size={22} stroke={3} color="#fff" />
+            <span>
+              <ColorIcon name="check" size={30} />
             </span>
             Tarea
           </button>
           <button type="button" disabled={!noteSchema || saving} onClick={() => noteSchema && void save(NOTES_ID, noteSchema, {}, 'la nota')}>
-            <span className="orange">
-              <Icon name="doc" size={22} color="#fff" />
+            <span>
+              <ColorIcon name="note" size={30} />
             </span>
             Nota
           </button>
@@ -73,8 +78,8 @@ export function CaptureScreen({ inbox, noteSchema, eventSchema, actions, onOpen,
             disabled={!eventSchema || saving}
             onClick={() => eventSchema && void save(EVENTS_ID, eventSchema, { Fecha: patch.date({ start: todayISO(), end: null }) }, 'el evento')}
           >
-            <span className="blue">
-              <Icon name="calendar" size={22} color="#fff" />
+            <span>
+              <ColorIcon name="calendar" size={30} />
             </span>
             Evento
           </button>
@@ -94,7 +99,7 @@ export function CaptureScreen({ inbox, noteSchema, eventSchema, actions, onOpen,
         {inbox.slice(0, 6).map((item) => (
           <li key={item.page.id} className="r-line">
             <span className="r-line-icon">
-              <Icon name={iconFor(item.title, 'bulb')} size={22} />
+              {inboxLook(item.title) ? <ColorIcon name={inboxLook(item.title)!} size={24} /> : <Icon name={iconFor(item.title, 'bulb')} size={22} />}
             </span>
             <button type="button" onClick={() => onOpen(item.page.id)}>
               <span className="r-title">{item.title || 'Sin título'}</span>

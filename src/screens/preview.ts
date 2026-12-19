@@ -16,6 +16,7 @@ export function toPreview(markdown: string): Preview {
   const text = markdown
     .replace(/!\[[^\]]*\]\([^)]*\)/g, '')
     .replace(/<[^>]*>/g, '')
+    .replace(/\*\*/g, '')
     .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
     .replace(/^(#{1,4}|- \[[ xX]\]|[-*])\s+/gm, '')
     .replace(/[*`\\]/g, '')

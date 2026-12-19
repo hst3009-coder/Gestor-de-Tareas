@@ -2,10 +2,11 @@ import { useState } from 'react';
 import { todayISO } from '../domain/dates';
 import { titleOf, type NotionPage, type NotionSchema } from '../notion/model';
 import { byPriority, forToday, sortItems, type Item, type Source } from '../notion/sources';
-import { Landscape } from '../ui/art';
+import { ColorIcon } from '../ui/color';
 import { Icon } from '../ui/icons';
 import type { Actions } from './context';
 import { noteLook } from './look';
+import type { Prefs } from './prefs';
 import { usePreview } from './preview';
 import { KIND, PriorityRow } from './Row';
 
@@ -22,6 +23,7 @@ interface Props {
   onGo: (tab: 'tareas' | 'notas') => void;
   onSettings: () => void;
   onCapture: () => void;
+  prefs: Prefs;
 }
 
 const plain = (s: string) => s.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase();
@@ -43,7 +45,7 @@ function RecentNote({ page, actions, onOpen }: { page: NotionPage; actions: Acti
   );
 }
 
-export function HomeScreen({ items, notes, everything, progress, schemas, actions, loading, onOpen, onGo, onSettings, onCapture }: Props) {
+export function HomeScreen({ items, notes, everything, progress, schemas, actions, loading, onOpen, onGo, onSettings, onCapture, prefs }: Props) {
   const [query, setQuery] = useState('');
   const today = todayISO();
   const current = forToday(sortItems(items), today);
@@ -54,11 +56,11 @@ export function HomeScreen({ items, notes, everything, progress, schemas, action
   return (
     <>
       <header className="r-hero">
-        <Landscape />
+        <img className="r-cover" src={prefs.cover || '/portada.jpg'} alt="" />
         <button type="button" className="r-icon r-gear" aria-label="Ajustes" onClick={onSettings}>
           <Icon name="gear" size={26} />
         </button>
-        <h1>Hola, Halid 👋</h1>
+        <h1>Hola{prefs.name.trim() ? `, ${prefs.name.trim()}` : ''} 👋</h1>
         <p>¿Listo para ser productivo hoy?</p>
         <label className="r-search">
           <Icon name="search" size={22} />
@@ -86,7 +88,7 @@ export function HomeScreen({ items, notes, everything, progress, schemas, action
           <div className="r-stats">
             <button type="button" className="r-stat blue" onClick={() => onGo('tareas')}>
               <span className="r-stat-icon">
-                <Icon name="calendarDots" size={30} />
+                <ColorIcon name="calendar" size={38} />
               </span>
               <span>
                 <strong>Hoy</strong>
@@ -104,6 +106,8 @@ export function HomeScreen({ items, notes, everything, progress, schemas, action
             </div>
           </div>
 
+          {prefs.priorities && (
+            <>
           <div className="r-section">
             <h2>Prioridades</h2>
             <button type="button" onClick={() => onGo('tareas')}>
@@ -116,7 +120,11 @@ export function HomeScreen({ items, notes, everything, progress, schemas, action
             ))}
           </ul>
           {top.length === 0 && <p className="empty">{loading ? 'Cargando desde Notion…' : 'No hay nada pendiente.'}</p>}
+            </>
+          )}
 
+          {prefs.recent && (
+            <>
           <div className="r-section">
             <h2>Notas recientes</h2>
             <button type="button" onClick={() => onGo('notas')}>
@@ -127,6 +135,8 @@ export function HomeScreen({ items, notes, everything, progress, schemas, action
             <RecentNote key={page.id} page={page} actions={actions} onOpen={onOpen} />
           ))}
           {recent.length === 0 && <p className="empty">{loading ? 'Cargando desde Notion…' : 'Aún no hay notas.'}</p>}
+            </>
+          )}
 
           <button type="button" className="r-cta r-floating" onClick={onCapture}>
             <Icon name="plus" size={22} /> Capturar algo rápido

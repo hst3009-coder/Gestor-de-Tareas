@@ -20,6 +20,12 @@ export function iconFor(title: string, fallback = 'doc'): string {
   return WORDS.find(([re]) => re.test(t))?.[1] ?? fallback;
 }
 
+/** Icono a color del Inbox de Captura. */
+export function inboxLook(title: string): string | null {
+  const name = iconFor(title, 'bulb');
+  return name === 'bulb' || name === 'package' || name === 'bolt' ? name : name === 'calendar' ? 'agenda' : null;
+}
+
 export const priorityClass = (item: Item) => `dot p-${(item.priority ?? 'baja').toLowerCase()}`;
 
 /** Color e icono de cada tipo de nota de Notion. */

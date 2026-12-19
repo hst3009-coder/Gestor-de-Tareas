@@ -4,7 +4,7 @@ import type { NotionSchema } from '../notion/model';
 import { NOTES_ID } from '../notion/sources';
 import { refresh } from '../notion/store';
 import { audios, sendVoice, voiceTitle, type VoiceNote } from '../notion/voice';
-import { Icon } from '../ui/icons';
+import { ColorIcon } from '../ui/color';
 import { errorText, type Actions } from './context';
 
 /** Con este límite el audio queda bajo los 5 MB que admite Notion gratis. */
@@ -99,7 +99,7 @@ export function VoiceNotes({ schema, actions }: { schema: NotionSchema; actions:
   return (
     <>
       <button type="button" aria-label={recording ? 'Detener y guardar' : 'Grabar nota de voz'} onClick={() => (recording ? stop() : void start())}>
-        <span className={recording ? 'red' : 'sky'}>{recording ? '■' : <Icon name="mic" size={22} color="#fff" />}</span>
+        <span className={recording ? 'red' : ''}>{recording ? '■' : <ColorIcon name="mic" size={30} />}</span>
         {recording ? clock(seconds) : 'Voz'}
       </button>
       {waiting.map((note) => (

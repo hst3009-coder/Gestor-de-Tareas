@@ -50,7 +50,8 @@ export function sundayGrid(year: number, month: number): string[][] {
   return weeks;
 }
 
-export function CalendarScreen({ entries, loading, onOpen, onAdd }: { entries: Dated[]; loading: boolean; onOpen: (id: string) => void; onAdd: (day: string) => void }) {
+export function CalendarScreen({ entries, loading, onOpen, onAdd, dots }: { entries: Dated[]; loading: boolean; onOpen: (id: string) => void; onAdd: (day: string) => void; dots: boolean }) {
+  const busy = new Set(dots ? entries.filter((e) => !e.done).map((e) => e.item.day) : []);
   const today = todayISO();
   const [day, setDay] = useState(today);
   const [mode, setMode] = useState<Mode>('mes');
@@ -58,12 +59,12 @@ export function CalendarScreen({ entries, loading, onOpen, onAdd }: { entries: D
   const date = fromISODate(day);
   const weeks = sundayGrid(date.getFullYear(), date.getMonth());
   const shown = mode === 'mes' ? weeks : mode === 'semana' ? weeks.filter((w) => w.includes(day)) : [];
-  const busy = new Set(entries.filter((e) => !e.done).map((e) => e.item.day));
   // Buscando se ven todas las fechas; si no, solo el día elegido.
   const agenda = entries
     .filter((e) => (query ? e.item.title.toLowerCase().includes(query.toLowerCase()) : e.item.day === day))
     .sort((a, b) => (query ? (a.item.day ?? '').localeCompare(b.item.day ?? '') : 0) || at(a.item) - at(b.item) || a.item.title.localeCompare(b.item.title));
-  const short = `${date.getDate()} ${MONTHS[date.getMonth()].slice(0, 3)}`;
+  const month = MONTHS[date.getMonth()].slice(0, 3);
+  const short = `${date.getDate()} ${month[0].toUpperCase()}${month.slice(1)}`;
 
   return (
     <>

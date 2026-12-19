@@ -8,6 +8,9 @@ import { Icon } from '../ui/icons';
 import { noteLook } from './look';
 import { friendlyDate } from '../domain/dates';
 import { PageContent } from './PageContent';
+import { command } from './Composer';
+import { OPTIONS, setReminder, useReminders } from './reminders';
+import type { LineType } from '../notion/content';
 import { Sheet } from './Sheet';
 
 const EDITABLE = ['title', 'rich_text', 'select', 'status', 'date', 'checkbox', 'number', 'url'];
@@ -149,6 +152,8 @@ export function ItemSheet({ item, schema, titles, projects, related, taskSchema,
   const id = item.page.id;
   const note = item.source.kind === 'nota';
   const [menu, setMenu] = useState(false);
+  const [adding, setAdding] = useState<LineType | null>(null);
+  const reminder = useReminders()[id];
   const draftKey = (name: string) => `draft:${id}:${name}`;
   const [drafts, setDrafts] = useState<Record<string, string>>(() =>
     Object.fromEntries(Object.keys(item.page.properties).flatMap((name) => {
@@ -193,7 +198,9 @@ export function ItemSheet({ item, schema, titles, projects, related, taskSchema,
   const done = (e: MouseEvent<HTMLButtonElement>) => {
     (document.activeElement as HTMLElement | null)?.blur();
     const page = e.currentTarget.closest('.r-page');
-    const unsent = [...(page?.querySelectorAll('form') ?? [])].filter((f) => f.querySelector<HTMLInputElement>('input, textarea')?.value.trim());
+    const unsent = [...(page?.querySelectorAll('form') ?? [])].filter((f) =>
+      (f.querySelector('[contenteditable]')?.textContent ?? f.querySelector<HTMLInputElement>('input:not([type=file]), textarea')?.value ?? '').trim(),
+    );
     if (unsent.length) unsent.forEach((f) => f.requestSubmit());
     else onClose();
   };
@@ -240,53 +247,171 @@ export function ItemSheet({ item, schema, titles, projects, related, taskSchema,
     </div>
   );
 
+  const remind = (value: string) => {
+    setReminder(id, value === '' ? null : Number(value)).then(
+      (ok) => {
+        if (!ok) notify('Activa las notificaciones de esta app en los ajustes del teléfono.');
+      },
+      () => notify('No se pudo programar el aviso.'),
+    );
+    if (value !== '' && !item.page.properties[item.source.dateProp]?.date) notify('Ponle fecha para que te avise.');
+  };
+
+  const links = (
+    <>
+      {item.page.url && (
+        <a href={item.page.url} target="_blank" rel="noreferrer">
+          Ver en Notion
+        </a>
+      )}
+      {item.page.properties['URL']?.url?.startsWith('http') && (
+        <a href={item.page.properties['URL'].url} target="_blank" rel="noreferrer">
+          Abrir enlace
+        </a>
+      )}
+      <button type="button" onClick={remove}>
+        Borrar
+      </button>
+    </>
+  );
+
+  const entriesShown = entries.filter(([name, v]) => v.type !== 'title' && !(note && (name === 'Tipo' || name === 'Proyecto')) && name !== 'Prioridad');
+  // Estado y Área no están en el diseño: se cambian desde el menú.
+  const inMenu = ([name, v]: [string, PropertyValue]) => !note && (v.type === 'status' || name === 'Área' || name === 'Estado');
+  const rows = entriesShown.filter((e) => !inMenu(e));
+  // Fecha primero y proyecto al final, con el recordatorio en medio.
+  const rank = ([name, v]: [string, PropertyValue]) => (v.type === 'date' ? 0 : name === 'Proyecto' ? 2 : 3);
+  rows.sort((x, y) => rank(x) - rank(y));
+
+  const row = ([name, value]: [string, PropertyValue]) => {
+    const content = control(name, value);
+    if (!content) return null;
+    return (
+      <label className={`r-prop ${name === 'Proyecto' ? 'project' : ''}`} key={name}>
+        <Icon name={name === 'Recordatorio' ? 'bell' : (PROP_ICON[value.type] ?? 'text')} size={24} />
+        <span>{name === 'Fecha límite' ? 'Fecha' : name}</span>
+        {content}
+        <Icon name="chevronRight" size={16} />
+      </label>
+    );
+  };
+
+  const reminderRow = !note && entries.some(([name]) => name === item.source.dateProp) && (
+    <label className="r-prop">
+      <Icon name="bell" size={24} />
+      <span>Recordatorio</span>
+      <select aria-label="Recordatorio" value={reminder ?? ''} onChange={(e) => remind(e.target.value)}>
+        <option value="">Sin aviso</option>
+        {OPTIONS.map((o) => (
+          <option key={o.minutes} value={o.minutes}>
+            {o.label}
+          </option>
+        ))}
+      </select>
+      <Icon name="chevronRight" size={16} />
+    </label>
+  );
+
+  const properties = (
+    <div>
+      {rows.filter((e) => rank(e) === 0).map(row)}
+      {reminderRow}
+      {rows.filter((e) => rank(e) > 0).map(row)}
+    </div>
+  );
+
+  const relatedList = related.length > 0 && (
+    <section>
+      <div className="r-section">
+        <h2 className="small">Tareas relacionadas</h2>
+      </div>
+      <ul className="r-list r-related">
+        {related.map((t) => {
+          const open = !!taskSchema && isOpen(t.source, t.page, taskSchema);
+          return (
+            <li key={t.page.id} className="r-line">
+              {open ? (
+                <button type="button" className="r-circle" aria-label={`Completar ${t.title}`} onClick={() => complete(actions, t, taskSchema!)} />
+              ) : (
+                <span className="r-circle on">
+                  <Icon name="check" size={14} color="#fff" />
+                </span>
+              )}
+              <button type="button" onClick={() => onOpen(t.page.id)}>
+                <span className="r-title">{t.title || 'Sin título'}</span>
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+
   const tools = (
     <span className="r-tools">
-      {!note && canComplete && (
-        <button
-          type="button"
-          className="r-icon"
-          aria-label="Marcar como terminado"
-          onClick={() => {
-            complete(actions, item, schema);
-            onClose();
-          }}
-        >
-          <Icon name="checkCircle" size={28} />
-        </button>
-      )}
-      <button type="button" className="r-icon" aria-label="Más opciones" aria-expanded={menu} onClick={() => setMenu(!menu)}>
-        <Icon name="more" size={28} stroke={3.4} />
-      </button>
-      {note && (
-        <button type="button" className="r-save" onClick={done}>
-          Guardar
-        </button>
+      {note ? (
+        <>
+          <button type="button" className="r-icon" aria-label="Deshacer" onMouseDown={(e) => e.preventDefault()} onClick={() => command('undo')}>
+            <Icon name="undo" size={26} />
+          </button>
+          <button type="button" className="r-icon" aria-label="Rehacer" onMouseDown={(e) => e.preventDefault()} onClick={() => command('redo')}>
+            <Icon name="redo" size={26} />
+          </button>
+          <button type="button" className="r-save" onClick={done}>
+            Guardar
+          </button>
+        </>
+      ) : (
+        <>
+          {canComplete && (
+            <button
+              type="button"
+              className="r-icon"
+              aria-label="Marcar como terminado"
+              onClick={() => {
+                complete(actions, item, schema);
+                onClose();
+              }}
+            >
+              <Icon name="checkCircle" size={28} />
+            </button>
+          )}
+          <button type="button" className="r-icon" aria-label="Más opciones" aria-expanded={menu} onClick={() => setMenu(!menu)}>
+            <Icon name="more" size={28} stroke={3.4} />
+          </button>
+        </>
       )}
       {menu && (
         <span className="r-menu">
-          {item.page.url && (
-            <a href={item.page.url} target="_blank" rel="noreferrer">
-              Ver en Notion
-            </a>
-          )}
-          {item.page.properties['URL']?.url?.startsWith('http') && (
-            <a href={item.page.properties['URL'].url} target="_blank" rel="noreferrer">
-              Abrir enlace
-            </a>
-          )}
-          <button type="button" onClick={remove}>
-            Borrar
+          {entriesShown.filter(inMenu).map(([name, value]) => (
+            <label key={name}>
+              <span>{name}</span>
+              {control(name, value)}
+            </label>
+          ))}
+          <button
+            type="button"
+            onClick={() => {
+              setAdding('to_do');
+              setMenu(false);
+            }}
+          >
+            Agregar paso
           </button>
+          <button
+            type="button"
+            onClick={() => {
+              setAdding('paragraph');
+              setMenu(false);
+            }}
+          >
+            Agregar nota
+          </button>
+          {links}
         </span>
       )}
     </span>
   );
-
-  const rows = entries.filter(([name, v]) => v.type !== 'title' && !(note && (name === 'Tipo' || name === 'Proyecto')) && !(name === 'Prioridad' && !note));
-  // En el orden del diseño: fecha, recordatorio, proyecto y el resto.
-  const rank = ([name, v]: [string, PropertyValue]) => (v.type === 'date' && name !== 'Recordatorio' ? 0 : name === 'Recordatorio' ? 1 : name === 'Proyecto' ? 2 : 3);
-  rows.sort((a, b) => rank(a) - rank(b));
 
   return (
     <Sheet full title={item.page.properties['Lista']?.select?.name ?? item.source.label} onClose={onClose} tools={tools}>
@@ -311,68 +436,31 @@ export function ItemSheet({ item, schema, titles, projects, related, taskSchema,
           </button>
         </p>
       ))}
-      {rows.map(([name, value]) => {
-        const content = control(name, value);
-        if (!content) return null;
-        return (
-          <label className="r-prop" key={name}>
-            <Icon name={name === 'Recordatorio' ? 'bell' : (PROP_ICON[value.type] ?? 'text')} size={24} />
-            <span>{name === 'Fecha límite' ? 'Fecha' : name}</span>
-            {content}
-            <Icon name="chevronRight" size={16} />
-          </label>
-        );
-      })}
+      {note && rows.map(row)}
 
-      <PageContent pageId={id} actions={actions} note={note} />
+      <PageContent pageId={id} actions={actions} note={note} adding={adding} middle={note ? relatedList : properties} />
 
-      {note && related.length > 0 && (
-        <section>
-          <div className="r-section">
-            <h2 className="small">Tareas relacionadas</h2>
-          </div>
-          <ul className="r-list">
-            {related.map((t) => {
-              const open = !!taskSchema && isOpen(t.source, t.page, taskSchema);
-              return (
-                <li key={t.page.id} className="r-line">
-                  {open ? (
-                    <button type="button" className="r-circle" aria-label={`Completar ${t.title}`} onClick={() => complete(actions, t, taskSchema!)} />
-                  ) : (
-                    <span className="r-circle on">
-                      <Icon name="check" size={14} color="#fff" />
-                    </span>
-                  )}
-                  <button type="button" onClick={() => onOpen(t.page.id)}>
-                    <span className="r-title">{t.title || 'Sin título'}</span>
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
-        </section>
-      )}
-
-      {note && (
-        <section>
-          <div className="r-section">
-            <h2 className="small">Etiquetas</h2>
-          </div>
-          <div className="r-tags">
-            {['Proyecto', 'Tipo'].map((name) => {
-              const value = item.page.properties[name];
-              return value ? (
-                <label key={name} className={name === 'Tipo' ? 'purple' : 'blue'}>
-                  <span>{name}</span>
-                  {control(name, value)}
-                </label>
-              ) : null;
-            })}
-          </div>
-        </section>
-      )}
-
-      {!note && (
+      {note ? (
+        <>
+          <section>
+            <div className="r-section">
+              <h2 className="small">Etiquetas</h2>
+            </div>
+            <div className="r-tags">
+              {['Proyecto', 'Tipo'].map((name) => {
+                const value = item.page.properties[name];
+                return value ? (
+                  <label key={name} className={name === 'Tipo' ? 'purple' : 'blue'}>
+                    <Icon name={name === 'Tipo' ? 'tag' : 'briefcase'} size={16} />
+                    {control(name, value)}
+                  </label>
+                ) : null;
+              })}
+            </div>
+          </section>
+          <div className="r-links">{links}</div>
+        </>
+      ) : (
         <button type="button" className="r-cta" onClick={done}>
           Guardar cambios
         </button>

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { todayISO } from '../domain/dates';
 import { titleOf, type NotionPage, type NotionSchema } from '../notion/model';
 import { isOpen, SOURCES, sortItems, toItem } from '../notion/sources';
+import { ColorIcon } from '../ui/color';
 import { Icon } from '../ui/icons';
 import { useBack } from './back';
 import type { Actions } from './context';
@@ -111,7 +112,7 @@ export function ProjectsScreen({ current, onPick, projects, tasks, projectSchema
         return (
           <button type="button" key={p.id} className={`r-project ${look.color}`} onClick={() => onPick(p.id)}>
             <span className="r-project-icon">
-              <Icon name={look.icon} size={34} />
+              <ColorIcon name={look.icon} size={40} />
             </span>
             <span className="r-project-text">
               <strong>{titleOf(p) || 'Sin título'}</strong>

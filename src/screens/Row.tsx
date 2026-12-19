@@ -1,6 +1,7 @@
 import { friendlyDate } from '../domain/dates';
 import { localTime, type NotionSchema } from '../notion/model';
 import type { Item, Kind } from '../notion/sources';
+import { ColorIcon } from '../ui/color';
 import { Icon } from '../ui/icons';
 import { complete } from './actions';
 import type { Actions } from './context';
@@ -37,17 +38,25 @@ function Circle({ item, schema, actions }: Pick<RowProps, 'item' | 'schema' | 'a
 /** Fila de la pantalla Tareas: título, prioridad, fecha y un icono. */
 export function ItemRow({ item, today, schema, actions, onOpen }: RowProps) {
   const time = timeOf(item);
+  const low = item.priority === 'Baja';
+  const icon = iconFor(item.title, KIND[item.source.kind].icon);
   return (
     <li className="r-task">
       <Circle item={item} schema={schema} actions={actions} />
       <button type="button" className="r-task-body" onClick={() => onOpen(item.page.id)}>
         <span className="r-task-top">
           <span className="r-title">{item.title || 'Sin título'}</span>
-          {item.priority && <span className={`r-pill p-${item.priority.toLowerCase()}`}>{item.priority}</span>}
+          {item.priority && !low && <span className={`r-pill p-${item.priority.toLowerCase()}`}>{item.priority}</span>}
         </span>
         <span className="r-sub">
           <i className={priorityClass(item)} />
-          <span className={item.day && item.day < today ? 'late' : ''}>{item.day ? friendlyDate(item.day, today) : (item.tag ?? KIND[item.source.kind].label)}</span>
+          {low && (
+            <>
+              <b>Baja</b>
+              <i className="dot p-baja" />
+            </>
+          )}
+          <span className={item.day && item.day < today ? 'late' : item.day === today && item.priority && !low ? `strong p-${item.priority.toLowerCase()}` : ''}>{item.day ? friendlyDate(item.day, today) : (item.tag ?? KIND[item.source.kind].label)}</span>
           {time && (
             <>
               <i className="dot p-baja" />
@@ -57,7 +66,7 @@ export function ItemRow({ item, today, schema, actions, onOpen }: RowProps) {
         </span>
       </button>
       <span className="r-trail">
-        <Icon name={iconFor(item.title, KIND[item.source.kind].icon)} size={22} />
+        {icon === 'package' ? <ColorIcon name="package" size={26} /> : <Icon name={icon} size={22} />}
       </span>
     </li>
   );

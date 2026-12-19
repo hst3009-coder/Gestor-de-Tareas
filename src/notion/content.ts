@@ -3,7 +3,7 @@
 import { NotionError, type NotionClient } from './client';
 import { patch } from './model';
 
-const flat = (s: string) => s.replace(/\\/g, '');
+const flat = (s: string) => s.replace(/<\/?span[^>]*>/g, '').replace(/[\\*`]/g, '');
 const count = (text: string, part: string) => flat(text).split(flat(part)).length - 1;
 
 export const splitLines = (text: string) => text.split('\n').map((l) => l.trim()).filter(Boolean);
@@ -32,12 +32,16 @@ export class UncertainAppend extends Error {}
 export async function appendLines(client: NotionClient, pageId: string, text: string, before: string, check = false, type: LineType = 'paragraph'): Promise<void> {
   const lines = splitLines(text);
   if (!lines.length) return;
-  if (lines.length > 100) throw new Error('Máximo 100 líneas de una vez.');
-  const last = lines[lines.length - 1];
+  await appendSafe(client, pageId, toBlocks(lines, type), lines[lines.length - 1], before, check);
+}
+
+/** `last` es el texto del último bloque: si aparece de más en la página, el envío sí llegó. */
+export async function appendSafe(client: NotionClient, pageId: string, blocks: unknown[], last: string, before: string, check = false): Promise<void> {
+  if (blocks.length > 100) throw new Error('Máximo 100 líneas de una vez.');
   const landed = async () => count((await client.pageMarkdown(pageId)).markdown, last) > count(before, last);
   if (check && (await landed())) return;
   try {
-    await client.appendBlocks(pageId, toBlocks(lines, type));
+    await client.appendBlocks(pageId, blocks);
   } catch (err) {
     const status = err instanceof NotionError ? err.status : 0;
     if (status !== 0 && status < 500) throw err;
