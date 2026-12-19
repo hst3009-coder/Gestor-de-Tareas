@@ -2,7 +2,7 @@
 
 import { doneNames, localDay, patch, titleOf, type NotionPage, type NotionSchema, type PropertyPatch } from './model';
 
-export type Kind = 'tarea' | 'evento' | 'proyecto' | 'pendiente';
+export type Kind = 'tarea' | 'evento' | 'proyecto' | 'pendiente' | 'receta';
 
 export interface Source {
   id: string;
@@ -18,12 +18,18 @@ export interface Source {
 
 export const TASKS_ID = '1c143338-cae9-82be-8b90-07b4a3bca7d5';
 
+export const LISTS_ID = 'ef0e69dd-c071-4ec2-a9a9-4597ec16345c';
+export const RECIPES_ID = '2e543338-cae9-810b-b0a6-000b28cf5eaa';
+
+/** No entra en Abierto: no tiene nada que terminar. */
+export const RECIPES: Source = { id: RECIPES_ID, kind: 'receta', label: 'Recetas', dateProp: '', tagProp: 'Tipo de Comida' };
+
 export const SOURCES: Source[] = [
   { id: TASKS_ID, kind: 'tarea', label: 'Tareas', statusProp: 'Estado', dateProp: 'Fecha límite', tagProp: 'Área' },
   { id: '40843338-cae9-820e-b37e-0722c69196cb', kind: 'evento', label: 'Eventos', statusProp: 'Estado', dateProp: 'Fecha', tagProp: 'Tipo' },
   { id: '45643338-cae9-8260-95d0-878480ad0eda', kind: 'proyecto', label: 'Proyectos', statusProp: 'Estado', dateProp: 'Fecha objetivo', tagProp: 'Área' },
   {
-    id: 'ef0e69dd-c071-4ec2-a9a9-4597ec16345c',
+    id: LISTS_ID,
     kind: 'pendiente',
     label: 'Pendientes',
     checkboxProp: 'Hecho',

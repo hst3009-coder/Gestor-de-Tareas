@@ -106,6 +106,10 @@ export function createClient({ token, fetchImpl, gapMs = 340, sleep = wait }: Cl
     updatePage: (id: string, body: { properties?: Record<string, PropertyPatch>; in_trash?: boolean }) =>
       request<NotionPage>('PATCH', `/pages/${id}`, body),
 
+    pageMarkdown: (id: string) => request<{ markdown: string; truncated: boolean }>('GET', `/pages/${id}/markdown?markdown_version=v2`),
+
+    appendBlocks: (id: string, children: unknown[]) => request<unknown>('PATCH', `/blocks/${id}/children`, { children, position: { type: 'end' } }, false),
+
     createPage: (dataSourceId: string, properties: Record<string, PropertyPatch>) =>
       request<NotionPage>('POST', '/pages', { parent: { type: 'data_source_id', data_source_id: dataSourceId }, properties }, false),
   };

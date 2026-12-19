@@ -11,6 +11,7 @@ const KIND: Record<Kind, { label: string; icon: string }> = {
   evento: { label: 'Evento', icon: 'calendar' },
   proyecto: { label: 'Proyecto', icon: 'box' },
   pendiente: { label: 'Pendiente', icon: 'checkbox' },
+  receta: { label: 'Receta', icon: 'list' },
 };
 
 function when(item: Item, today: string): string {

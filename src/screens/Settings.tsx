@@ -31,7 +31,7 @@ export function Settings({ token, onSave, onClose }: Props) {
         <span>Token de Notion</span>
         <input type="password" autoComplete="off" value={value} onChange={(e) => setValue(e.target.value)} />
       </label>
-      <p className="n-meta">Se guarda solo en este dispositivo. La conexión necesita acceso a "Base de Datos" y "Nosotros".</p>
+      <p className="n-meta">Se guarda solo en este dispositivo. La conexión necesita acceso a "Base de Datos", "Nosotros" y las páginas de Recetas y Hábitos.</p>
       {result && <p className="n-banner">{result}</p>}
       <div className="n-actions">
         {token && (

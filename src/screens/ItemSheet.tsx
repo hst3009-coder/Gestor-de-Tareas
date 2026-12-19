@@ -3,6 +3,7 @@ import { isPlainText, localDay, moveDate, patch, type NotionSchema, type Propert
 import type { Item } from '../notion/sources';
 import { trash, write } from '../notion/store';
 import { errorText, type Actions } from './context';
+import { PageContent } from './PageContent';
 import { Sheet } from './Sheet';
 
 const EDITABLE = ['title', 'rich_text', 'select', 'status', 'date', 'checkbox', 'number', 'url'];
@@ -136,7 +137,7 @@ export function ItemSheet({ item, schema, actions, onClose }: { item: Item; sche
   const entries = Object.entries(item.page.properties).sort(([, a], [, b]) => Number(b.type === 'title') - Number(a.type === 'title'));
 
   return (
-    <Sheet title={item.source.label} onClose={onClose}>
+    <Sheet title={item.page.properties['Lista']?.select?.name ?? item.source.label} onClose={onClose}>
       {Object.entries(drafts).map(([name, text]) => (
         <p className="n-banner" key={name}>
           No se guardó {name}: "{text}".{' '}
@@ -173,7 +174,13 @@ export function ItemSheet({ item, schema, actions, onClose }: { item: Item; sche
           </label>
         );
       })}
+      <PageContent pageId={id} actions={actions} />
       <div className="n-actions">
+        {item.page.properties['URL']?.url?.startsWith('http') && (
+          <a className="btn" href={item.page.properties['URL'].url} target="_blank" rel="noreferrer">
+            Abrir enlace
+          </a>
+        )}
         {item.page.url && (
           <a className="btn" href={item.page.url} target="_blank" rel="noreferrer">
             Ver en Notion

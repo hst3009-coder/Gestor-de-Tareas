@@ -38,6 +38,8 @@ function fake(over: Partial<NotionClient> = {}): NotionClient {
     query: async () => ({ pages: [], complete: true }),
     updatePage: async (id) => page(id, 'x'),
     createPage: async () => page('new', 'x'),
+    pageMarkdown: async () => ({ markdown: '', truncated: false }),
+    appendBlocks: async () => ({}),
     ...over,
   };
 }
