@@ -1,38 +1,44 @@
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import App from './App';
-import { db } from './data/db';
+import { cache, clearCache } from './notion/store';
 
 beforeAll(() => {
-  window.matchMedia ??= ((query: string) => ({
-    matches: false,
-    media: query,
-    addEventListener: () => {},
-    removeEventListener: () => {},
-  })) as unknown as typeof window.matchMedia;
+  window.matchMedia ??= ((query: string) => ({ matches: false, media: query })) as unknown as typeof window.matchMedia;
 });
 
 beforeEach(async () => {
-  await db.delete();
-  await db.open();
+  localStorage.clear();
+  await clearCache();
 });
 
+afterEach(() => vi.unstubAllGlobals());
+
 describe('App', () => {
-  it('abre en Hoy, agrega una tarea y la muestra en la base de Tareas', async () => {
+  it('sin token pide conectar Notion', () => {
     render(<App />);
-    await waitFor(() => expect(screen.getAllByText('Tareas').length).toBeGreaterThan(0));
+    expect(screen.getByLabelText('Token de Notion')).toBeTruthy();
+  });
 
-    const input = screen.getByLabelText('Agregar tarea rápida');
-    fireEvent.change(input, { target: { value: 'Llamar al proveedor #suplidora' } });
-    await act(async () => {
-      fireEvent.submit(input.closest('form')!);
+  it('muestra lo abierto y abre su detalle', async () => {
+    // Respuesta simulada: solo para la prueba.
+    const tasks = '1c143338-cae9-82be-8b90-07b4a3bca7d5';
+    const page = {
+      id: 'p1',
+      created_time: '2026-12-01T10:00:00.000Z',
+      properties: {
+        Tarea: { type: 'title', title: [{ type: 'text', plain_text: 'Tarea de prueba' }] },
+        Estado: { type: 'status', status: { name: 'Por hacer' } },
+      },
+    };
+    vi.stubGlobal('fetch', async (url: string) => {
+      const json = (body: unknown) => new Response(JSON.stringify(body));
+      if (url.endsWith('/query')) return json({ results: url.includes(tasks) ? [page] : [], has_more: false });
+      return json({ properties: { Tarea: { type: 'title' }, Estado: { type: 'status', status: { options: [], groups: [] } } } });
     });
-    await waitFor(() => expect(screen.getAllByText('Llamar al proveedor').length).toBeGreaterThan(0));
-
-    const row = (await db.rows.toArray())[0];
-    expect(row.spaceId).toBe('sp-suplidora');
-
-    fireEvent.click(screen.getAllByText('Tareas')[0].closest('button')!);
-    await screen.findByRole('button', { name: /Ajustes de la base/ });
-    expect(screen.getAllByText('Llamar al proveedor').length).toBeGreaterThan(0);
+    localStorage.setItem('notion-token', 'x');
+    render(<App />);
+    fireEvent.click(await screen.findByText('Tarea de prueba', {}, { timeout: 4000 }));
+    await waitFor(() => expect(screen.getByRole('dialog', { name: 'Tareas' })).toBeTruthy());
+    expect(await cache.pages.count()).toBe(1);
   });
 });

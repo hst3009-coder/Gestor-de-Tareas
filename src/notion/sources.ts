@@ -1,0 +1,77 @@
+// Las bases que alimentan Hoy y Abierto, y qué significa "abierto" en cada una.
+
+import { doneNames, localDay, patch, titleOf, type NotionPage, type NotionSchema, type PropertyPatch } from './model';
+
+export type Kind = 'tarea' | 'evento' | 'proyecto' | 'pendiente';
+
+export interface Source {
+  id: string;
+  kind: Kind;
+  label: string;
+  statusProp?: string;
+  checkboxProp?: string;
+  dateProp: string;
+  /** Propiedad de selección que se muestra junto al título. */
+  tagProp: string;
+  include?: (page: NotionPage) => boolean;
+}
+
+export const TASKS_ID = '1c143338-cae9-82be-8b90-07b4a3bca7d5';
+
+export const SOURCES: Source[] = [
+  { id: TASKS_ID, kind: 'tarea', label: 'Tareas', statusProp: 'Estado', dateProp: 'Fecha límite', tagProp: 'Área' },
+  { id: '40843338-cae9-820e-b37e-0722c69196cb', kind: 'evento', label: 'Eventos', statusProp: 'Estado', dateProp: 'Fecha', tagProp: 'Tipo' },
+  { id: '45643338-cae9-8260-95d0-878480ad0eda', kind: 'proyecto', label: 'Proyectos', statusProp: 'Estado', dateProp: 'Fecha objetivo', tagProp: 'Área' },
+  {
+    id: 'ef0e69dd-c071-4ec2-a9a9-4597ec16345c',
+    kind: 'pendiente',
+    label: 'Pendientes',
+    checkboxProp: 'Hecho',
+    dateProp: 'Fecha',
+    tagProp: 'Quién',
+    include: (p) => p.properties['Lista']?.select?.name === 'Pendientes' && p.properties['Quién']?.select?.name !== 'Pareja',
+  },
+];
+
+export interface Item {
+  page: NotionPage;
+  source: Source;
+  title: string;
+  /** Día local de la fecha, si tiene. */
+  day: string | null;
+  tag: string | null;
+}
+
+export function isOpen(source: Source, page: NotionPage, schema: NotionSchema): boolean {
+  if (page.in_trash || (source.include && !source.include(page))) return false;
+  if (source.checkboxProp) return !page.properties[source.checkboxProp]?.checkbox;
+  const value = page.properties[source.statusProp!]?.status?.name;
+  return !value || !doneNames(schema.properties[source.statusProp!]).includes(value);
+}
+
+export function toItem(source: Source, page: NotionPage): Item {
+  const date = page.properties[source.dateProp]?.date;
+  return {
+    page,
+    source,
+    title: titleOf(page),
+    day: date ? localDay(date.start) : null,
+    tag: page.properties[source.tagProp]?.select?.name ?? null,
+  };
+}
+
+/** Con fecha primero (la más antigua arriba), luego lo más reciente. */
+export function sortItems(items: Item[]): Item[] {
+  return [...items].sort(
+    (a, b) => (a.day ?? '9999').localeCompare(b.day ?? '9999') || b.page.created_time.localeCompare(a.page.created_time),
+  );
+}
+
+export const forToday = (items: Item[], today: string) => items.filter((i) => i.day !== null && i.day <= today);
+
+/** Cambio que marca el elemento como terminado, o `null` si la base no tiene con qué. */
+export function donePatch(source: Source, schema: NotionSchema): Record<string, PropertyPatch> | null {
+  if (source.checkboxProp) return { [source.checkboxProp]: patch.checkbox(true) };
+  const done = doneNames(schema.properties[source.statusProp!])[0];
+  return done ? { [source.statusProp!]: patch.status(done) } : null;
+}

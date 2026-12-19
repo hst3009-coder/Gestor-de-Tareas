@@ -1,185 +1,171 @@
-import { useEffect, useState } from 'react';
-import { ensureSeed } from './data/seed';
-import { todayISO } from './domain/dates';
-import type { ID } from './domain/types';
-import { AccountButton } from './ui/Account';
-import { DatabasePage } from './ui/DatabasePage';
-import { DetailPanel } from './ui/DetailPanel';
-import { useAuth, useIsMobile, useSyncState, useTheme, useWorkspace } from './ui/hooks';
+import { useLiveQuery } from 'dexie-react-hooks';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { createClient, NotionError } from './notion/client';
+import { isOpen, SOURCES, TASKS_ID, toItem } from './notion/sources';
+import { cache, clearCache, refresh } from './notion/store';
+import { AddTask } from './screens/AddTask';
+import { errorText, type Actions, type Notify } from './screens/context';
+import { ItemSheet } from './screens/ItemSheet';
+import { Settings } from './screens/Settings';
+import { TodayScreen } from './screens/TodayScreen';
 import { Icon } from './ui/icons';
-import { QuickCapture } from './ui/QuickCapture';
-import { DatabaseList, Sidebar, SpaceList, ThemeToggle, type Route } from './ui/Sidebar';
-import { TodayPage, UpcomingPage } from './ui/SmartPages';
-import { DarkContext } from './ui/theme-context';
+
+const TOKEN_KEY = 'notion-token';
+
+function useTheme() {
+  const [dark, setDark] = useState(() => {
+    const saved = localStorage.getItem('theme');
+    return saved ? saved === 'dark' : !!window.matchMedia?.('(prefers-color-scheme: dark)').matches;
+  });
+  useEffect(() => {
+    document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#17181C' : '#F6F5F2');
+  }, [dark]);
+  const toggle = () =>
+    setDark((d) => {
+      localStorage.setItem('theme', d ? 'light' : 'dark');
+      return !d;
+    });
+  return [dark, toggle] as const;
+}
 
 export default function App() {
-  const ws = useWorkspace();
-  const [theme, toggleTheme] = useTheme();
-  const dark = theme === 'dark';
-  const mobile = useIsMobile();
-  const { user } = useAuth();
-  const sync = useSyncState();
-  const [route, setRoute] = useState<Route>({ page: 'today' });
-  const [spaceId, setSpaceId] = useState<ID | null>(null);
-  const [selected, setSelected] = useState<ID | null>(null);
-  const [capture, setCapture] = useState(false);
+  const [dark, toggleTheme] = useTheme();
+  const [token, setToken] = useState(() => localStorage.getItem(TOKEN_KEY) ?? '');
+  const client = useMemo(() => createClient({ token }), [token]);
+  const [settings, setSettings] = useState(!token);
+  const [adding, setAdding] = useState(false);
+  const [selected, setSelected] = useState<string | null>(null);
+  const [errors, setErrors] = useState<string[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [online, setOnline] = useState(() => navigator.onLine);
+  const [toast, setToast] = useState<{ message: string; undo?: () => void } | null>(null);
+  const timer = useRef<number | undefined>(undefined);
 
-  useEffect(() => {
-    void ensureSeed();
-    // Atajos del ícono instalado (mantener pulsado en Android): "Agregar tarea" y "Hoy".
-    const params = new URLSearchParams(window.location.search);
-    if (params.get('agregar') === '1') setCapture(true);
-    if (params.has('agregar') || params.has('pagina')) window.history.replaceState(null, '', window.location.pathname);
+  const notify = useCallback<Notify>((message, undo) => {
+    window.clearTimeout(timer.current);
+    setToast({ message, undo });
+    timer.current = window.setTimeout(() => setToast(null), 6000);
   }, []);
+  const actions: Actions = { client, notify };
 
-  // Ctrl K / Cmd K abre la captura rápida desde cualquier pantalla.
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
-        e.preventDefault();
-        setCapture(true);
+  const sync = useCallback(async () => {
+    if (!token) return;
+    setLoading(true);
+    const failed: string[] = [];
+    for (const source of SOURCES) {
+      try {
+        await refresh(client, source.id);
+      } catch (err) {
+        if (err instanceof NotionError && err.status === 401) {
+          setSettings(true);
+          failed.push('Notion rechazó el token.');
+          break;
+        }
+        failed.push(`${source.label}: ${errorText(err)}`);
       }
+    }
+    setErrors(failed);
+    setLoading(false);
+  }, [client, token]);
+
+  useEffect(() => {
+    void sync();
+    const onVisible = () => {
+      // Al salir de la app se quita el foco para que lo escrito se guarde.
+      if (document.visibilityState === 'hidden') (document.activeElement as HTMLElement | null)?.blur();
+      else void sync();
     };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
+    const onNetwork = () => {
+      setOnline(navigator.onLine);
+      if (navigator.onLine) void sync();
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    window.addEventListener('online', onNetwork);
+    window.addEventListener('offline', onNetwork);
+    return () => {
+      document.removeEventListener('visibilitychange', onVisible);
+      window.removeEventListener('online', onNetwork);
+      window.removeEventListener('offline', onNetwork);
+    };
+  }, [sync]);
+
+  const data = useLiveQuery(async () => {
+    const [pages, schemas] = await Promise.all([cache.pages.toArray(), cache.schemas.toArray()]);
+    return { pages, schemas: new Map(schemas.map((s) => [s.id, s])) };
   }, []);
 
-  const go = (r: Route) => {
-    setRoute(r);
-    if (mobile) setSelected(null);
+  const schemas = data?.schemas ?? new Map();
+  const all = (data?.pages ?? []).flatMap((row) => {
+    const source = SOURCES.find((s) => s.id === row.ds);
+    const schema = schemas.get(row.ds);
+    return source && schema ? [{ source, schema, page: row.page }] : [];
+  });
+  const items = all.filter((x) => isOpen(x.source, x.page, x.schema)).map((x) => toItem(x.source, x.page));
+  const open = all.find((x) => x.page.id === selected);
+  const tasksSchema = schemas.get(TASKS_ID);
+
+  const saveToken = (next: string) => {
+    if (next === token) return;
+    if (next) localStorage.setItem(TOKEN_KEY, next);
+    else localStorage.removeItem(TOKEN_KEY);
+    // Otro token puede ser otro Notion: la copia local se vuelve a bajar.
+    void clearCache().then(() => setToken(next));
   };
 
-  // Si la base abierta se borra (aquí o en otro dispositivo), vuelve a Hoy.
-  const currentDb = route.page === 'db' ? ws.databasesById.get(route.id) : undefined;
-  useEffect(() => {
-    if (ws.loaded && route.page === 'db' && !currentDb) setRoute({ page: 'today' });
-  }, [ws.loaded, route, currentDb]);
-  useEffect(() => {
-    if (ws.loaded && selected && !ws.rowsById.has(selected)) setSelected(null);
-  }, [ws.loaded, ws.rowsById, selected]);
-  useEffect(() => {
-    if (ws.loaded && spaceId && !ws.spacesById.has(spaceId)) setSpaceId(null);
-  }, [ws.loaded, ws.spacesById, spaceId]);
-
-  const page = (() => {
-    switch (route.page) {
-      case 'today':
-        return <TodayPage ws={ws} spaceId={spaceId} selectedId={selected} onOpen={setSelected} mobile={mobile} userName={user?.displayName} onPickSpace={setSpaceId} />;
-      case 'upcoming':
-        return (
-          <>
-            <div className="page-head">
-              <h1>Próximas</h1>
-            </div>
-            <UpcomingPage ws={ws} spaceId={spaceId} selectedId={selected} onOpen={setSelected} mobile={mobile} />
-          </>
-        );
-      case 'db':
-        return currentDb ? (
-          <DatabasePage
-            key={currentDb.id}
-            ws={ws}
-            database={currentDb}
-            viewId={route.viewId ?? null}
-            onPickView={(viewId) => setRoute({ page: 'db', id: currentDb.id, viewId })}
-            spaceId={spaceId}
-            selectedId={selected}
-            onOpen={setSelected}
-            onDeleted={() => setRoute({ page: 'today' })}
-            mobile={mobile}
-          />
-        ) : null;
-      case 'databases':
-        return (
-          <>
-            <div className="page-head">
-              <h1>Bases de datos</h1>
-            </div>
-            <div className="sidebar">
-              <DatabaseList ws={ws} route={route} go={go} spaceId={spaceId} />
-            </div>
-          </>
-        );
-      case 'spaces':
-        return (
-          <>
-            <div className="page-head">
-              <h1>Espacios</h1>
-            </div>
-            <div className="sidebar">
-              <SpaceList
-                ws={ws}
-                spaceId={spaceId}
-                onPick={(id) => {
-                  setSpaceId(id);
-                  setRoute({ page: 'today' });
-                }}
-              />
-              <div className="sidebar-foot">
-                <ThemeToggle dark={dark} onToggle={toggleTheme} />
-                <AccountButton user={user} sync={sync} />
-              </div>
-            </div>
-          </>
-        );
-    }
-  })();
-
-  const captureDate = route.page === 'today' ? todayISO() : null;
-  const captureDb = route.page === 'db' ? route.id : null;
-  const overlays = (
-    <>
-      {selected && <DetailPanel key={selected} ws={ws} rowId={selected} onClose={() => setSelected(null)} mobile={mobile} />}
-      {capture && (
-        <QuickCapture
-          ws={ws}
-          spaceId={spaceId}
-          databaseId={captureDb}
-          defaultDate={captureDate}
-          onClose={() => setCapture(false)}
-          onCreated={(id) => !mobile && setSelected(id)}
-        />
-      )}
-    </>
-  );
-
-  if (!ws.loaded) return null;
-
   return (
-    <DarkContext.Provider value={dark}>
-      {mobile ? (
-        <div className="mobile">
-          <main className="main">{page}</main>
-          <button type="button" className="fab" aria-label="Agregar" onClick={() => setCapture(true)}>
-            <Icon name="plus" size={26} stroke={2.4} color="#fff" />
-          </button>
-          <nav className="bottom-nav" aria-label="Secciones">
-            {(
-              [
-                ['today', 'sun', 'Hoy'],
-                ['upcoming', 'calendar', 'Próximas'],
-                ['databases', 'database', 'Bases'],
-                ['spaces', 'grid', 'Espacios'],
-              ] as const
-            ).map(([p, icon, label]) => {
-              const active = route.page === p || (p === 'databases' && route.page === 'db');
-              return (
-                <button key={p} type="button" className={active ? 'active' : ''} aria-current={active ? 'page' : undefined} onClick={() => go({ page: p })}>
-                  <Icon name={icon} size={22} />
-                  {label}
-                </button>
-              );
-            })}
-          </nav>
-          {overlays}
-        </div>
-      ) : (
-        <div className="app">
-          <Sidebar ws={ws} route={route} go={go} spaceId={spaceId} onPickSpace={setSpaceId} dark={dark} onToggleTheme={toggleTheme} user={user} sync={sync} />
-          <main className="main">{page}</main>
-          {overlays}
+    <div className="n-app">
+      <header className="n-head">
+        <h1>Hoy</h1>
+        <button type="button" className="btn ghost" aria-label="Actualizar" disabled={loading || !token} onClick={() => void sync()}>
+          <Icon name="cloud" />
+        </button>
+        <button type="button" className="btn ghost" aria-label="Cambiar tema" onClick={toggleTheme}>
+          <Icon name={dark ? 'sun' : 'moon'} />
+        </button>
+        <button type="button" className="btn ghost" aria-label="Ajustes" onClick={() => setSettings(true)}>
+          <Icon name="settings" />
+        </button>
+      </header>
+
+      <main>
+        {!online && <p className="n-banner">Sin conexión: ves lo último que se leyó y no se puede guardar.</p>}
+        {errors.map((e) => (
+          <p className="n-banner" key={e}>
+            {e}
+          </p>
+        ))}
+        {token ? (
+          <TodayScreen items={items} schemas={schemas} actions={actions} loading={loading} onOpen={setSelected} />
+        ) : (
+          <p className="empty">Conecta tu Notion en Ajustes para ver tus cosas.</p>
+        )}
+      </main>
+
+      {token && tasksSchema && (
+        <button type="button" className="fab" aria-label="Nueva tarea" onClick={() => setAdding(true)}>
+          <Icon name="plus" size={26} stroke={2.4} color="#fff" />
+        </button>
+      )}
+      {open && <ItemSheet key={open.page.id} item={toItem(open.source, open.page)} schema={open.schema} actions={actions} onClose={() => setSelected(null)} />}
+      {adding && tasksSchema && <AddTask schema={tasksSchema} actions={actions} onClose={() => setAdding(false)} />}
+      {settings && <Settings token={token} onSave={saveToken} onClose={() => setSettings(false)} />}
+      {toast && (
+        <div className="n-toast" role="status">
+          <span>{toast.message}</span>
+          {toast.undo && (
+            <button
+              type="button"
+              onClick={() => {
+                toast.undo!();
+                setToast(null);
+              }}
+            >
+              Deshacer
+            </button>
+          )}
         </div>
       )}
-    </DarkContext.Provider>
+    </div>
   );
 }

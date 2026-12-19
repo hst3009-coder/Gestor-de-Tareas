@@ -1,9 +1,9 @@
 // Service worker: guarda la app para que abra sin internet.
 // Las páginas buscan primero en la red (para recibir versiones nuevas) y, sin conexión, usan la copia guardada.
 // Los archivos con nombre de versión (/assets/…) y las fuentes se sirven desde la copia y se guardan la primera vez.
-// Firebase no pasa por aquí: sus datos ya viven en el dispositivo (IndexedDB).
+// Notion no pasa por aquí: la copia de sus datos vive en IndexedDB.
 
-const CACHE = 'gestor-v1';
+const CACHE = 'gestor-v2';
 const SHELL = ['/', '/manifest.webmanifest', '/icon.svg', '/icon-192.png', '/icon-512.png', '/apple-touch-icon.png'];
 
 self.addEventListener('install', (event) => {

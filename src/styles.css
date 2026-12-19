@@ -1549,3 +1549,45 @@ tr:hover .open-btn,
     width: 340px;
   }
 }
+
+/* ───────── App conectada a Notion ───────── */
+.n-app { max-width: 720px; margin: 0 auto; min-height: 100%; display: flex; flex-direction: column; }
+.n-head { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; gap: 4px; background: var(--bg); padding: calc(env(safe-area-inset-top) + 10px) 16px 8px; }
+.n-head h1 { flex: 1; margin: 0; font-size: 26px; font-weight: 800; }
+.n-head .btn, .n-sheet-head .btn { min-width: 44px; min-height: 44px; justify-content: center; }
+.n-app main { padding: 0 16px calc(env(safe-area-inset-bottom) + 96px); }
+.n-date { margin: 0 0 10px; color: var(--muted); }
+.n-carousel { display: flex; gap: 10px; overflow-x: auto; scroll-snap-type: x mandatory; padding-bottom: 6px; }
+.n-card { flex: 0 0 min(72%, 260px); scroll-snap-align: start; display: flex; flex-direction: column; gap: 8px; text-align: left; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px; }
+.n-card.late { border-color: var(--danger); }
+.n-card strong { font-size: 15px; }
+.n-kind { display: flex; align-items: center; gap: 6px; color: var(--accent-text); font-size: 12px; font-weight: 700; }
+.n-h2 { font-size: 18px; margin: 22px 0 10px; }
+.n-h2 span { color: var(--muted); font-weight: 500; }
+.n-list { list-style: none; margin: 10px 0 0; padding: 0; }
+.n-list li { display: flex; align-items: center; gap: 12px; border-bottom: 1px solid var(--line); min-height: 56px; }
+.n-list .check { width: 24px; height: 24px; flex: 0 0 24px; }
+.n-slot { width: 24px; flex: 0 0 24px; display: flex; justify-content: center; color: var(--muted); }
+.n-row { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; text-align: left; background: none; border: 0; padding: 10px 0; }
+.n-title { font-size: 15px; overflow-wrap: anywhere; }
+.n-meta { color: var(--muted); font-size: 12px; }
+.n-late { color: var(--danger); }
+.n-banner { background: var(--accent-soft); border-radius: 10px; padding: 10px 12px; }
+.n-scrim { position: fixed; inset: 0; z-index: 30; display: flex; align-items: flex-end; justify-content: center; background: rgba(0, 0, 0, 0.45); }
+.n-sheet { width: 100%; max-width: 560px; max-height: 90dvh; overflow-y: auto; background: var(--card); border-radius: 20px 20px 0 0; padding: 12px 16px calc(env(safe-area-inset-bottom) + 20px); }
+.n-sheet .field input:not([type='checkbox']), .n-sheet .field select { min-height: 44px; font-size: 16px; }
+.n-sheet .field input[type='checkbox'] { width: 22px; height: 22px; }
+.n-sheet-head { display: flex; align-items: center; justify-content: space-between; }
+.n-sheet-head h2 { margin: 0; font-size: 18px; }
+.n-readonly { color: var(--ink2); overflow-wrap: anywhere; }
+.n-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
+.n-actions .btn { min-height: 44px; }
+.n-app .fab { position: fixed; bottom: calc(env(safe-area-inset-bottom) + 20px); right: max(20px, calc(50vw - 340px)); }
+.n-toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(env(safe-area-inset-bottom) + 90px); z-index: 40; display: flex; gap: 12px; align-items: center; width: max-content; max-width: calc(100vw - 32px); background: var(--ink); color: var(--bg); border-radius: 12px; padding: 12px 16px; }
+.n-toast button { background: none; border: 0; color: inherit; font-weight: 800; }
+@media (min-width: 700px) {
+  .n-scrim { align-items: center; }
+  .n-sheet { border-radius: 20px; }
+}
+.n-date-field { display: flex; gap: 8px; }
+.n-date-field input { flex: 1; }

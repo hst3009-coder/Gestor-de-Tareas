@@ -1,0 +1,114 @@
+// Llamadas a la API de Notion: ritmo de ~3 por segundo, reintentos y paginación.
+
+import type { NotionPage, NotionSchema, PropertyPatch } from './model';
+
+export const NOTION_VERSION = '2026-03-11';
+const BASE = 'https://api.notion.com/v1';
+
+/** `status` 0 significa que no hubo respuesta (sin red o respuesta perdida). */
+export class NotionError extends Error {
+  status: number;
+  constructor(status: number, message: string) {
+    super(message);
+    this.name = 'NotionError';
+    this.status = status;
+  }
+}
+
+export interface ClientOptions {
+  token: string;
+  fetchImpl?: typeof fetch;
+  /** Separación mínima entre peticiones. */
+  gapMs?: number;
+  sleep?: (ms: number) => Promise<void>;
+}
+
+export interface QueryResult {
+  pages: NotionPage[];
+  complete: boolean;
+}
+
+const wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
+
+export function createClient({ token, fetchImpl, gapMs = 340, sleep = wait }: ClientOptions) {
+  let nextAt = 0;
+
+  async function slot() {
+    const now = Date.now();
+    const at = Math.max(now, nextAt);
+    nextAt = at + gapMs;
+    if (at > now) await sleep(at - now);
+  }
+
+  /** `safeToRetry` es falso al crear: repetir podría duplicar. Un 429 sí se repite, porque no se procesó. */
+  async function request<T>(method: string, path: string, body?: unknown, safeToRetry = true): Promise<T> {
+    for (let attempt = 0; ; attempt++) {
+      await slot();
+      let res: Response;
+      try {
+        res = await (fetchImpl ?? fetch)(BASE + path, {
+          method,
+          headers: {
+            Authorization: `Bearer ${token}`,
+            'Notion-Version': NOTION_VERSION,
+            ...(body ? { 'Content-Type': 'application/json' } : {}),
+          },
+          body: body ? JSON.stringify(body) : undefined,
+        });
+      } catch {
+        throw new NotionError(0, 'No hay respuesta de Notion. Revisa tu conexión.');
+      }
+      if (res.ok) {
+        try {
+          return (await res.json()) as T;
+        } catch {
+          throw new NotionError(0, 'La respuesta de Notion llegó incompleta.');
+        }
+      }
+      const retry = res.status === 429 || (safeToRetry && res.status >= 500);
+      if (retry && attempt < 3) {
+        const after = Number(res.headers.get('Retry-After'));
+        await sleep(after > 0 ? after * 1000 : 1000 * (attempt + 1));
+        continue;
+      }
+      const detail = (await res.json().catch(() => null)) as { message?: string } | null;
+      throw new NotionError(res.status, detail?.message ?? `Notion respondió ${res.status}`);
+    }
+  }
+
+  return {
+    retrieveDataSource: (id: string) => request<NotionSchema>('GET', `/data_sources/${id}`),
+
+    /** Todas las páginas de la base. `complete` es falso si Notion avisa que cortó el resultado. */
+    async query(id: string, filter?: unknown): Promise<QueryResult> {
+      const pages: NotionPage[] = [];
+      let cursor: string | undefined;
+      let complete = true;
+      do {
+        const res = await request<{
+          results: NotionPage[];
+          has_more: boolean;
+          next_cursor: string | null;
+          request_status?: { type?: string };
+        }>('POST', `/data_sources/${id}/query`, {
+          page_size: 100,
+          sorts: [{ timestamp: 'created_time', direction: 'ascending' }],
+          ...(filter ? { filter } : {}),
+          ...(cursor ? { start_cursor: cursor } : {}),
+        });
+        pages.push(...res.results);
+        if (res.request_status?.type === 'incomplete') complete = false;
+        cursor = res.has_more ? (res.next_cursor ?? undefined) : undefined;
+      } while (cursor);
+      return { pages, complete };
+    },
+
+    updatePage: (id: string, body: { properties?: Record<string, PropertyPatch>; in_trash?: boolean }) =>
+      request<NotionPage>('PATCH', `/pages/${id}`, body),
+
+    createPage: (dataSourceId: string, properties: Record<string, PropertyPatch>) =>
+      request<NotionPage>('POST', '/pages', { parent: { type: 'data_source_id', data_source_id: dataSourceId }, properties }, false),
+  };
+}
+
+export type NotionClient = ReturnType<typeof createClient>;
