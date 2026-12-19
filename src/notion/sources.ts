@@ -2,7 +2,7 @@
 
 import { doneNames, localDay, patch, titleOf, type NotionPage, type NotionSchema, type PropertyPatch } from './model';
 
-export type Kind = 'tarea' | 'evento' | 'proyecto' | 'pendiente' | 'receta' | 'nota';
+export type Kind = 'tarea' | 'evento' | 'proyecto' | 'pendiente' | 'receta' | 'nota' | 'fila';
 
 export interface Source {
   id: string;

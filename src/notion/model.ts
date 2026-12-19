@@ -53,6 +53,7 @@ export interface SchemaProperty {
 
 export interface NotionSchema {
   id: string;
+  title?: unknown;
   properties: Record<string, SchemaProperty>;
 }
 
@@ -86,6 +87,7 @@ export const patch = {
   select: (name: string | null): PropertyPatch => ({ select: name ? { name } : null }),
   status: (name: string): PropertyPatch => ({ status: { name } }),
   checkbox: (v: boolean): PropertyPatch => ({ checkbox: v }),
+  multi: (names: string[]): PropertyPatch => ({ multi_select: names.map((name) => ({ name })) }),
   number: (v: number | null): PropertyPatch => ({ number: v }),
   url: (v: string): PropertyPatch => ({ url: v || null }),
   date: (v: DateValue | null): PropertyPatch => ({ date: v }),

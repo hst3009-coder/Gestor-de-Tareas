@@ -10,7 +10,7 @@ export interface Prefs {
   /** Tamaño de toda la interfaz. */
   zoom: number;
   name: string;
-  /** Foto de portada elegida (data URL); vacío = la incluida. */
+  /** Foto de portada elegida (data URL); vacío = sin foto. */
   cover: string;
   priorities: boolean;
   recent: boolean;

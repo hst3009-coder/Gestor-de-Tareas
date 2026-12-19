@@ -155,8 +155,29 @@ export function createClient({ token, fetchImpl, gapMs = 340, sleep = wait }: Cl
       return id;
     },
 
-    createPage: (dataSourceId: string, properties: Record<string, PropertyPatch>, children?: unknown[]) =>
-      request<NotionPage>('POST', '/pages', { parent: { type: 'data_source_id', data_source_id: dataSourceId }, properties, ...(children ? { children } : {}) }, false),
+    createPage: (dataSourceId: string, properties: Record<string, PropertyPatch>, children?: unknown[], template?: { type: 'default'; timezone: string }) =>
+      request<NotionPage>(
+        'POST',
+        '/pages',
+        { parent: { type: 'data_source_id', data_source_id: dataSourceId }, properties, ...(children ? { children } : {}), ...(template ? { template } : {}) },
+        false,
+      ),
+
+    /** Todas las bases de datos que la conexión puede ver. */
+    async searchDataSources(): Promise<{ id: string; title: string }[]> {
+      const found: { id: string; title: string }[] = [];
+      let cursor: string | undefined;
+      do {
+        const res = await request<{ results: { id: string; title?: { plain_text: string }[] }[]; has_more: boolean; next_cursor: string | null }>('POST', '/search', {
+          filter: { property: 'object', value: 'data_source' },
+          page_size: 100,
+          ...(cursor ? { start_cursor: cursor } : {}),
+        });
+        found.push(...res.results.map((r) => ({ id: r.id, title: (r.title ?? []).map((t) => t.plain_text).join('') })));
+        cursor = res.has_more ? (res.next_cursor ?? undefined) : undefined;
+      } while (cursor);
+      return found;
+    },
   };
 }
 

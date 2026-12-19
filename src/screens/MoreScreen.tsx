@@ -3,6 +3,8 @@ import { Icon } from '../ui/icons';
 interface Props {
   loading: boolean;
   onProjects: () => void;
+  onHabits: () => void;
+  onBases: () => void;
   onCalendar: () => void;
   onLists: () => void;
   onRefresh: () => void;
@@ -10,8 +12,10 @@ interface Props {
   onSettings: () => void;
 }
 
-export function MoreScreen({ loading, onProjects, onCalendar, onLists, onRefresh, onAppearance, onSettings }: Props) {
+export function MoreScreen({ loading, onHabits, onBases, onProjects, onCalendar, onLists, onRefresh, onAppearance, onSettings }: Props) {
   const rows = [
+    { icon: 'checkCircle', label: 'Hábitos', run: onHabits },
+    { icon: 'database', label: 'Todas las bases', run: onBases },
     { icon: 'box', label: 'Proyectos', run: onProjects },
     { icon: 'calendar', label: 'Calendario', run: onCalendar },
     { icon: 'list', label: 'Listas y recetas', run: onLists },

@@ -166,6 +166,7 @@ export async function create(
   titleProp: string,
   title: string,
   props: Record<string, PropertyPatch>,
+  template?: { type: 'default'; timezone: string },
 ): Promise<NotionPage> {
   // Notion redondea la hora de creación al minuto.
   const retrySince = uncertainSince(ds, title);
@@ -182,7 +183,8 @@ export async function create(
   let page = retrySince ? await find() : undefined;
   if (!page) {
     try {
-      page = await client.createPage(ds, { ...props, [titleProp]: patch.title(title) });
+      const properties = { ...props, [titleProp]: patch.title(title) };
+      page = await (template ? client.createPage(ds, properties, undefined, template) : client.createPage(ds, properties));
     } catch (err) {
       // Sin respuesta o error del servidor: puede haberse creado.
       const status = err instanceof NotionError ? err.status : 0;

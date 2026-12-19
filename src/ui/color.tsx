@@ -77,6 +77,32 @@ const ART: Record<string, React.ReactNode> = {
       <path d="M7 15a9 9 0 0 0 18 0M16 24v5" fill="none" stroke="#1585e0" strokeWidth="2.800" strokeLinecap="round" />
     </>
   ),
+  done: (
+    <>
+      <circle cx="16" cy="16" r="14" fill="#1668f0" />
+      <path d="M9.500 16.500l4.500 4.500 8.500-9" fill="none" stroke="#fff" strokeWidth="3.200" strokeLinecap="round" strokeLinejoin="round" />
+    </>
+  ),
+  taskTile: (
+    <>
+      <rect x="3" y="3" width="26" height="26" rx="7" fill="#1668f0" />
+      <path d="M10 16.500l4 4 8-8.500" fill="none" stroke="#fff" strokeWidth="3.200" strokeLinecap="round" strokeLinejoin="round" />
+    </>
+  ),
+  eventTile: (
+    <>
+      <rect x="4" y="5" width="24" height="24" rx="6" fill="#8b5cf6" />
+      <path d="M11 3v5M21 3v5" stroke="#6d3fd9" strokeWidth="3" strokeLinecap="round" />
+      <rect x="8" y="13" width="16" height="12" rx="2" fill="#ede7fd" />
+      <path d="M12 18h.01M16 18h.01M20 18h.01M12 22h.01M16 22h.01" stroke="#7c4ddf" strokeWidth="2.600" strokeLinecap="round" />
+    </>
+  ),
+  folder: (
+    <>
+      <path d="M3 8a3 3 0 0 1 3-3h7l3 4h10a3 3 0 0 1 3 3v12a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3z" fill="#22a866" />
+      <path d="M3 13h26v11a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3z" fill="#34c27c" />
+    </>
+  ),
   bolt: <path d="M18 2L6 18h8l-2 12 14-18h-9z" fill="#f59a23" />,
 };
 

@@ -13,7 +13,7 @@ import { OPTIONS, setReminder, useReminders } from './reminders';
 import type { LineType } from '../notion/content';
 import { Sheet } from './Sheet';
 
-const EDITABLE = ['title', 'rich_text', 'select', 'status', 'date', 'checkbox', 'number', 'url'];
+const EDITABLE = ['title', 'rich_text', 'select', 'status', 'multi_select', 'date', 'checkbox', 'number', 'url'];
 
 const plain = (v: PropertyValue) => (v.title ?? v.rich_text ?? []).map((t) => t.plain_text).join('');
 
@@ -81,6 +81,30 @@ function TextInput({ current, type, onSave }: { current: string; type: string; o
   );
 }
 
+function MultiSelect({ names, options, onSave }: { names: string[]; options: { name: string }[]; onSave: (change: PropertyPatch) => void }) {
+  const [chosen, setChosen] = useState(names);
+  const latest = useRef(names);
+  const key = JSON.stringify(names);
+  useEffect(() => {
+    latest.current = JSON.parse(key) as string[];
+    setChosen(latest.current);
+  }, [key]);
+  const toggle = (name: string) => {
+    latest.current = latest.current.includes(name) ? latest.current.filter((n) => n !== name) : [...latest.current, name];
+    setChosen(latest.current);
+    onSave(patch.multi(latest.current));
+  };
+  return (
+    <span className="r-multi">
+      {options.map((o) => (
+        <button type="button" key={o.name} className={chosen.includes(o.name) ? 'on' : ''} aria-pressed={chosen.includes(o.name)} onClick={() => toggle(o.name)}>
+          {o.name}
+        </button>
+      ))}
+    </span>
+  );
+}
+
 function Field({ value, schema, onSave }: { value: PropertyValue; schema: SchemaProperty; onSave: (change: PropertyPatch) => void }) {
   const text = value.type === 'title' || value.type === 'rich_text';
   if (text || value.type === 'number' || value.type === 'url') {
@@ -114,6 +138,9 @@ function Field({ value, schema, onSave }: { value: PropertyValue; schema: Schema
         )}
       </span>
     );
+  }
+  if (value.type === 'multi_select') {
+    return <MultiSelect names={value.multi_select?.map((o) => o.name) ?? []} options={schema.multi_select?.options ?? []} onSave={onSave} />;
   }
   const options = (value.type === 'status' ? schema.status?.options : schema.select?.options) ?? [];
   const current = (value.type === 'status' ? value.status : value.select)?.name ?? '';
@@ -275,9 +302,10 @@ export function ItemSheet({ item, schema, titles, projects, related, taskSchema,
     </>
   );
 
-  const entriesShown = entries.filter(([name, v]) => v.type !== 'title' && !(note && (name === 'Tipo' || name === 'Proyecto')) && name !== 'Prioridad');
+  const entriesShown = entries.filter(([name, v]) => v.type !== 'title' && !(note && (name === 'Tipo' || name === 'Proyecto')) && (name !== 'Prioridad' || item.source.kind === 'fila'));
   // Estado y Área no están en el diseño: se cambian desde el menú.
-  const inMenu = ([name, v]: [string, PropertyValue]) => !note && (v.type === 'status' || name === 'Área' || name === 'Estado');
+  // En una base cualquiera se ven todas sus columnas.
+  const inMenu = ([name, v]: [string, PropertyValue]) => !note && item.source.kind !== 'fila' && (v.type === 'status' || name === 'Área' || name === 'Estado');
   const rows = entriesShown.filter((e) => !inMenu(e));
   // Fecha primero y proyecto al final, con el recordatorio en medio.
   const rank = ([name, v]: [string, PropertyValue]) => (v.type === 'date' ? 0 : name === 'Proyecto' ? 2 : 3);
@@ -415,7 +443,7 @@ export function ItemSheet({ item, schema, titles, projects, related, taskSchema,
 
   return (
     <Sheet full title={item.page.properties['Lista']?.select?.name ?? item.source.label} onClose={onClose} tools={tools}>
-      {!note && priority && schema.properties['Prioridad']?.select && (
+      {!note && item.source.kind !== 'fila' && priority && schema.properties['Prioridad']?.select && (
         <label className={`r-pill pick p-${(item.priority ?? 'ninguna').toLowerCase()}`}>
           <i className="dot" />
           {item.priority ?? 'Prioridad'}

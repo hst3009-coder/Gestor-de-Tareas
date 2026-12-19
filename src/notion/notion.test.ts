@@ -43,6 +43,7 @@ function fake(over: Partial<NotionClient> = {}): NotionClient {
     blockChildren: async () => [],
     setChecked: async () => ({}),
     deleteBlock: async () => ({}),
+    searchDataSources: async () => [],
     uploadFile: async () => 'file',
     ...over,
   };

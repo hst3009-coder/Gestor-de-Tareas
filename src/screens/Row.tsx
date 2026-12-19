@@ -14,6 +14,7 @@ export const KIND: Record<Kind, { label: string; icon: string }> = {
   pendiente: { label: 'Pendiente', icon: 'checkbox' },
   receta: { label: 'Receta', icon: 'list' },
   nota: { label: 'Nota', icon: 'text' },
+  fila: { label: 'Fila', icon: 'database' },
 };
 
 export const timeOf = (item: Item) => {

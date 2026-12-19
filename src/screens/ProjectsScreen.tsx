@@ -20,6 +20,7 @@ const LOOK: Record<string, { color: string; icon: string }> = {
   Universidad: { color: 'purple', icon: 'cap' },
 };
 const OTHER = { color: 'orange', icon: 'home' };
+export const PROJECT_LOOK = (project: NotionPage) => LOOK[project.properties['Área']?.select?.name ?? ''] ?? OTHER;
 
 interface Props {
   current: string | null;
@@ -107,7 +108,7 @@ export function ProjectsScreen({ current, onPick, projects, tasks, projectSchema
       {query !== null && <input className="r-input" type="search" autoFocus aria-label="Buscar" placeholder="Buscar proyectos..." value={query} onChange={(e) => setQuery(e.target.value)} />}
       {adding && projectSchema && <Add ds={PROJECTS.id} schema={projectSchema} props={{}} label="Nombre del proyecto" actions={actions} />}
       {shown.map((p) => {
-        const look = LOOK[p.properties['Área']?.select?.name ?? ''] ?? OTHER;
+        const look = PROJECT_LOOK(p);
         const { percent, text } = progress(p.id);
         return (
           <button type="button" key={p.id} className={`r-project ${look.color}`} onClick={() => onPick(p.id)}>

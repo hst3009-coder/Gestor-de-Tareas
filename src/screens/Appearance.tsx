@@ -53,7 +53,7 @@ export function Appearance({ prefs, onChange, actions, onClose }: { prefs: Prefs
           ))}
         </div>
 
-        <h3>Portada de Inicio</h3>
+        <h3>Foto del saludo en Inicio</h3>
         <div className="r-pref-row">
           <button type="button" className="btn" onClick={() => file.current?.click()}>
             Elegir foto
@@ -81,10 +81,10 @@ export function Appearance({ prefs, onChange, actions, onClose }: { prefs: Prefs
 
         <h3>En Inicio</h3>
         <label className="r-check">
-          <input type="checkbox" checked={prefs.priorities} onChange={(e) => onChange({ priorities: e.target.checked })} /> Prioridades
+          <input type="checkbox" checked={prefs.priorities} onChange={(e) => onChange({ priorities: e.target.checked })} /> Tarjeta de Tareas
         </label>
         <label className="r-check">
-          <input type="checkbox" checked={prefs.recent} onChange={(e) => onChange({ recent: e.target.checked })} /> Notas recientes
+          <input type="checkbox" checked={prefs.recent} onChange={(e) => onChange({ recent: e.target.checked })} /> Tarjeta de Notas
         </label>
 
         <h3>Calendario</h3>
