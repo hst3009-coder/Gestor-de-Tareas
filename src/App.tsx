@@ -1,7 +1,9 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createClient, NotionError } from './notion/client';
-import { isOpen, LISTS_ID, RECIPES, RECIPES_ID, SOURCES, TASKS_ID, toItem } from './notion/sources';
+import { titleOf } from './notion/model';
+import { todayISO } from './domain/dates';
+import { isOpen, LISTS_ID, NOTES, NOTES_ID, RECIPES, RECIPES_ID, SOURCES, TASKS_ID, todayProgress, toItem } from './notion/sources';
 import { cache, clearCache, refresh } from './notion/store';
 import { AddTask } from './screens/AddTask';
 import { useBack } from './screens/back';
@@ -9,15 +11,24 @@ import { errorText, type Actions, type Notify } from './screens/context';
 import { ItemSheet } from './screens/ItemSheet';
 import { ListsScreen, type ListRef } from './screens/ListsScreen';
 import { Settings } from './screens/Settings';
-import { TodayScreen } from './screens/TodayScreen';
+import { HomeScreen } from './screens/HomeScreen';
+import { MoreScreen } from './screens/MoreScreen';
+import { NotesScreen } from './screens/NotesScreen';
+import { TasksScreen } from './screens/TasksScreen';
 import { Icon } from './ui/icons';
 
 const TOKEN_KEY = 'notion-token';
-const ALL = [...SOURCES, RECIPES];
-const TABS = [
-  { id: 'hoy', label: 'Hoy', icon: 'sun' },
-  { id: 'listas', label: 'Listas', icon: 'list' },
+const ALL = [...SOURCES, NOTES, RECIPES];
+/** `null` es el botón central de capturar. */
+const NAV = [
+  { id: 'inicio', label: 'Inicio', icon: 'sun' },
+  { id: 'tareas', label: 'Tareas', icon: 'task' },
+  null,
+  { id: 'notas', label: 'Notas', icon: 'text' },
+  { id: 'mas', label: 'Más', icon: 'grid' },
 ] as const;
+const TITLES = { inicio: 'Inicio', tareas: 'Tareas', notas: 'Notas', mas: 'Más', listas: 'Listas' };
+type Tab = keyof typeof TITLES;
 
 function useTheme() {
   const [dark, setDark] = useState(() => {
@@ -26,7 +37,7 @@ function useTheme() {
   });
   useEffect(() => {
     document.documentElement.dataset.theme = dark ? 'dark' : 'light';
-    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#17181C' : '#F6F5F2');
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#0E1220' : '#F7F8FC');
   }, [dark]);
   const toggle = () =>
     setDark((d) => {
@@ -42,9 +53,10 @@ export default function App() {
   const client = useMemo(() => createClient({ token }), [token]);
   const [settings, setSettings] = useState(!token);
   const [adding, setAdding] = useState(false);
-  const [tab, setTab] = useState<(typeof TABS)[number]['id']>('hoy');
+  const [tab, setTab] = useState<Tab>('inicio');
   const [list, setList] = useState<ListRef>(null);
-  useBack(tab !== 'hoy' && !(tab === 'listas' && list !== null), () => setTab('hoy'));
+  useBack(tab !== 'inicio' && tab !== 'listas', () => setTab('inicio'));
+  useBack(tab === 'listas' && list === null, () => setTab('mas'));
   const [selected, setSelected] = useState<string | null>(null);
   const [errors, setErrors] = useState<string[]>([]);
   const [loading, setLoading] = useState(false);
@@ -112,7 +124,8 @@ export default function App() {
     return source && schema ? [{ source, schema, page: row.page }] : [];
   });
   const pagesOf = (id: string) => all.filter((x) => x.source.id === id).map((x) => x.page);
-  const items = all.filter((x) => x.source !== RECIPES && isOpen(x.source, x.page, x.schema)).map((x) => toItem(x.source, x.page));
+  const items = all.filter((x) => SOURCES.includes(x.source) && isOpen(x.source, x.page, x.schema)).map((x) => toItem(x.source, x.page));
+  const titles = new Map(all.map((x) => [x.page.id, titleOf(x.page)]));
   const open = all.find((x) => x.page.id === selected);
   const tasksSchema = schemas.get(TASKS_ID);
 
@@ -126,18 +139,11 @@ export default function App() {
 
   return (
     <div className="n-app">
-      <header className="n-head">
-        <h1>{TABS.find((t) => t.id === tab)!.label}</h1>
-        <button type="button" className="btn ghost" aria-label="Actualizar" disabled={loading || !token} onClick={() => void sync()}>
-          <Icon name="cloud" />
-        </button>
-        <button type="button" className="btn ghost" aria-label="Cambiar tema" onClick={toggleTheme}>
-          <Icon name={dark ? 'sun' : 'moon'} />
-        </button>
-        <button type="button" className="btn ghost" aria-label="Ajustes" onClick={() => setSettings(true)}>
-          <Icon name="settings" />
-        </button>
-      </header>
+      {tab !== 'inicio' && (
+        <header className="n-head">
+          <h1>{TITLES[tab]}</h1>
+        </header>
+      )}
 
       <main>
         {!online && <p className="n-banner">Sin conexión: ves lo último que se leyó y no se puede guardar.</p>}
@@ -147,9 +153,41 @@ export default function App() {
           </p>
         ))}
         {!token ? (
-          <p className="empty">Conecta tu Notion en Ajustes para ver tus cosas.</p>
-        ) : tab === 'hoy' ? (
-          <TodayScreen items={items} schemas={schemas} actions={actions} loading={loading} onOpen={setSelected} />
+          <p className="empty">
+            Conecta tu Notion para ver tus cosas.{' '}
+            <button type="button" className="btn primary" onClick={() => setSettings(true)}>
+              Abrir Ajustes
+            </button>
+          </p>
+        ) : tab === 'inicio' ? (
+          <HomeScreen
+            items={items}
+            notes={pagesOf(NOTES_ID)}
+            everything={all}
+            progress={todayProgress(pagesOf(TASKS_ID), tasksSchema, todayISO())}
+            schemas={schemas}
+            actions={actions}
+            loading={loading}
+            onOpen={setSelected}
+            onGo={setTab}
+            onSettings={() => setSettings(true)}
+          />
+        ) : tab === 'tareas' ? (
+          <TasksScreen items={items} schemas={schemas} actions={actions} loading={loading} onOpen={setSelected} />
+        ) : tab === 'notas' ? (
+          <NotesScreen notes={pagesOf(NOTES_ID)} schema={schemas.get(NOTES_ID)} actions={actions} loading={loading} onOpen={setSelected} />
+        ) : tab === 'mas' ? (
+          <MoreScreen
+            dark={dark}
+            loading={loading}
+            onLists={() => {
+              setList(null);
+              setTab('listas');
+            }}
+            onRefresh={() => void sync()}
+            onTheme={toggleTheme}
+            onSettings={() => setSettings(true)}
+          />
         ) : (
           <ListsScreen
             current={list}
@@ -166,28 +204,24 @@ export default function App() {
       </main>
 
       <nav className="bottom-nav n-nav" aria-label="Secciones">
-        {TABS.map((t) => (
-          <button
-            type="button"
-            key={t.id}
-            className={tab === t.id ? 'active' : ''}
-            aria-current={tab === t.id ? 'page' : undefined}
-            onClick={() => {
-              if (tab === t.id) setList(null);
-              setTab(t.id);
-            }}
-          >
-            <Icon name={t.icon} size={22} />
-            {t.label}
-          </button>
-        ))}
+        {NAV.map((t) => {
+          if (!t) {
+            return (
+              <button type="button" key="capturar" className="n-plus" aria-label="Nueva tarea" disabled={!token || !tasksSchema} onClick={() => setAdding(true)}>
+                <Icon name="plus" size={26} stroke={2.4} color="#fff" />
+              </button>
+            );
+          }
+          const active = tab === t.id || (t.id === 'mas' && tab === 'listas');
+          return (
+            <button type="button" key={t.id} className={active ? 'active' : ''} aria-current={active ? 'page' : undefined} onClick={() => setTab(t.id)}>
+              <Icon name={t.icon} size={22} />
+              {t.label}
+            </button>
+          );
+        })}
       </nav>
-      {token && tasksSchema && tab === 'hoy' && (
-        <button type="button" className="fab" aria-label="Nueva tarea" onClick={() => setAdding(true)}>
-          <Icon name="plus" size={26} stroke={2.4} color="#fff" />
-        </button>
-      )}
-      {open && <ItemSheet key={open.page.id} item={toItem(open.source, open.page)} schema={open.schema} actions={actions} onClose={() => setSelected(null)} />}
+      {open && <ItemSheet key={open.page.id} item={toItem(open.source, open.page)} schema={open.schema} titles={titles} actions={actions} onClose={() => setSelected(null)} />}
       {adding && tasksSchema && <AddTask schema={tasksSchema} actions={actions} onClose={() => setAdding(false)} />}
       {settings && <Settings token={token} onSave={saveToken} onClose={() => setSettings(false)} />}
       {toast && (

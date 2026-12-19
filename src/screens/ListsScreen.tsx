@@ -24,7 +24,7 @@ interface Props {
 const titleProp = (schema: NotionSchema) => Object.keys(schema.properties).find((k) => schema.properties[k].type === 'title')!;
 
 /** Caja para agregar un elemento; lo escrito no se borra hasta que Notion confirma. */
-function Add({ ds, schema, props, label, actions }: { ds: string; schema: NotionSchema; props: Record<string, PropertyPatch>; label: string; actions: Actions }) {
+export function Add({ ds, schema, props, label, actions }: { ds: string; schema: NotionSchema; props: Record<string, PropertyPatch>; label: string; actions: Actions }) {
   const [title, setTitle] = useState('');
   const [saving, setSaving] = useState(false);
   const submit = async (e: FormEvent) => {

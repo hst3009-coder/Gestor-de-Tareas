@@ -23,6 +23,12 @@ export interface ClientOptions {
   sleep?: (ms: number) => Promise<void>;
 }
 
+export interface Block {
+  id: string;
+  type: string;
+  to_do?: { rich_text: { plain_text: string }[]; checked: boolean };
+}
+
 export interface QueryResult {
   pages: NotionPage[];
   complete: boolean;
@@ -107,6 +113,24 @@ export function createClient({ token, fetchImpl, gapMs = 340, sleep = wait }: Cl
       request<NotionPage>('PATCH', `/pages/${id}`, body),
 
     pageMarkdown: (id: string) => request<{ markdown: string; truncated: boolean }>('GET', `/pages/${id}/markdown?markdown_version=v2`),
+
+    /** Los bloques de primer nivel de una página. */
+    async blockChildren(id: string): Promise<Block[]> {
+      const blocks: Block[] = [];
+      let cursor: string | undefined;
+      do {
+        const res = await request<{ results: Block[]; has_more: boolean; next_cursor: string | null }>(
+          'GET',
+          `/blocks/${id}/children?page_size=100${cursor ? `&start_cursor=${cursor}` : ''}`,
+        );
+        blocks.push(...res.results);
+        cursor = res.has_more ? (res.next_cursor ?? undefined) : undefined;
+      } while (cursor);
+      return blocks;
+    },
+
+    /** Solo cambia la marca: el texto de la casilla no se toca. Repetirlo da lo mismo. */
+    setChecked: (blockId: string, checked: boolean) => request<unknown>('PATCH', `/blocks/${blockId}`, { to_do: { checked } }),
 
     appendBlocks: (id: string, children: unknown[]) => request<unknown>('PATCH', `/blocks/${id}/children`, { children, position: { type: 'end' } }, false),
 

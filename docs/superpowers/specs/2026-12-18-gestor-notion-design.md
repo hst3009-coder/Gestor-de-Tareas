@@ -116,3 +116,13 @@ Las de `src/domain` se conservan. Nuevas, con respuestas simuladas solo en prueb
 paginación, lectura a medias o atrasada, reversión, creación con respuesta perdida, registro de hábitos duplicado
 y fechas con hora y zona `America/Santo_Domingo`. Con Notion real, previo permiso: un registro "PRUEBA" que se
 crea, edita, completa y va a la papelera.
+
+## Cambios del 2026-12-19
+
+**Diseño:** sigue la imagen de referencia de Halid (azul, tarjetas, barra Inicio · Tareas · + · Notas · Más). Sus textos son de ejemplo; la app muestra solo datos reales.
+
+**Orden:** 1) estilo, navegación e Inicio (hecho); 2) detalle de tarea con checklist; 3) Proyectos, Calendario y notas de voz; 4) Hábitos, Bases y widget.
+
+**Notas de voz:** la app graba y sube el audio a una página nueva de la base Notas (subida de archivos de Notion, bloque de audio). Sin transcripción en la app. Cuando Halid lo pida, Claude transcribe en su PC con Whisper (Python) y agrega el texto a esa nota, sin borrar el audio. Por comprobar al construir: subida desde el WebView, permiso de micrófono en Android y formato de audio que acepta Notion.
+
+**Fuera por ahora:** captura por voz a texto, editor con formato e imágenes, adjuntos, deshacer/rehacer y recordatorios.

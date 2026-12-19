@@ -1,5 +1,5 @@
 import { NotionError, type NotionClient } from './client';
-import { appendLines, UncertainAppend } from './content';
+import { appendLines, toBlocks, UncertainAppend, withoutTodos } from './content';
 
 // Respuestas simuladas: solo existen dentro de las pruebas.
 function fake(markdown: () => string, append: () => Promise<unknown>) {
@@ -15,6 +15,16 @@ function fake(markdown: () => string, append: () => Promise<unknown>) {
 }
 
 const lost = () => Promise.reject(new NotionError(0, 'sin respuesta'));
+
+describe('checklist', () => {
+  it('separa las casillas de primer nivel del resto del texto', () => {
+    expect(withoutTodos('Nota\n- [ ] a\n- [x] b\n\t- [ ] hija')).toBe('Nota\n- [x] b\n\t- [ ] hija');
+  });
+
+  it('crea casillas sin marcar', () => {
+    expect(toBlocks(['a'], 'to_do')[0]).toMatchObject({ type: 'to_do', to_do: { rich_text: [{ text: { content: 'a' } }] } });
+  });
+});
 
 describe('agregar líneas', () => {
   it('si la respuesta se pierde pero la línea está, no falla ni repite', async () => {

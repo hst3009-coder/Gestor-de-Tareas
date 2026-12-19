@@ -2,7 +2,7 @@
 
 import { doneNames, localDay, patch, titleOf, type NotionPage, type NotionSchema, type PropertyPatch } from './model';
 
-export type Kind = 'tarea' | 'evento' | 'proyecto' | 'pendiente' | 'receta';
+export type Kind = 'tarea' | 'evento' | 'proyecto' | 'pendiente' | 'receta' | 'nota';
 
 export interface Source {
   id: string;
@@ -23,6 +23,10 @@ export const RECIPES_ID = '2e543338-cae9-810b-b0a6-000b28cf5eaa';
 
 /** No entra en Abierto: no tiene nada que terminar. */
 export const RECIPES: Source = { id: RECIPES_ID, kind: 'receta', label: 'Recetas', dateProp: '', tagProp: 'Tipo de Comida' };
+
+export const NOTES_ID = '1b643338-cae9-82e6-a5ee-87d0641d670d';
+
+export const NOTES: Source = { id: NOTES_ID, kind: 'nota', label: 'Notas', dateProp: '', tagProp: 'Tipo' };
 
 export const SOURCES: Source[] = [
   { id: TASKS_ID, kind: 'tarea', label: 'Tareas', statusProp: 'Estado', dateProp: 'Fecha límite', tagProp: 'Área' },
@@ -46,6 +50,7 @@ export interface Item {
   /** Día local de la fecha, si tiene. */
   day: string | null;
   tag: string | null;
+  priority: string | null;
 }
 
 export function isOpen(source: Source, page: NotionPage, schema: NotionSchema): boolean {
@@ -63,6 +68,7 @@ export function toItem(source: Source, page: NotionPage): Item {
     title: titleOf(page),
     day: date ? localDay(date.start) : null,
     tag: page.properties[source.tagProp]?.select?.name ?? null,
+    priority: page.properties['Prioridad']?.select?.name ?? null,
   };
 }
 
@@ -71,6 +77,20 @@ export function sortItems(items: Item[]): Item[] {
   return [...items].sort(
     (a, b) => (a.day ?? '9999').localeCompare(b.day ?? '9999') || b.page.created_time.localeCompare(a.page.created_time),
   );
+}
+
+const RANK: Record<string, number> = { Alta: 0, Media: 1, Baja: 2 };
+
+/** Primero la prioridad más alta; a igualdad, la fecha más cercana. */
+export function byPriority(items: Item[]): Item[] {
+  return sortItems(items).sort((a, b) => (RANK[a.priority ?? ''] ?? 3) - (RANK[b.priority ?? ''] ?? 3));
+}
+
+/** De las tareas con fecha de hoy, cuántas ya están hechas. */
+export function todayProgress(tasks: NotionPage[], schema: NotionSchema | undefined, today: string) {
+  const source = SOURCES[0];
+  const due = tasks.map((p) => ({ p, day: toItem(source, p).day })).filter((x) => x.day === today);
+  return { total: due.length, done: schema ? due.filter((x) => !isOpen(source, x.p, schema)).length : 0 };
 }
 
 export const forToday = (items: Item[], today: string) => items.filter((i) => i.day !== null && i.day <= today);

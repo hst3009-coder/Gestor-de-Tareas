@@ -1,6 +1,6 @@
 import { createClient, NotionError, type NotionClient } from './client';
 import { doneNames, isPlainText, moveDate, patch, todoName, type NotionPage, type NotionSchema } from './model';
-import { donePatch, isOpen, SOURCES } from './sources';
+import { byPriority, donePatch, isOpen, SOURCES, todayProgress, toItem } from './sources';
 import { cache, clearCache, create, refresh, trash, write } from './store';
 
 // Respuestas simuladas: solo existen dentro de las pruebas.
@@ -40,6 +40,8 @@ function fake(over: Partial<NotionClient> = {}): NotionClient {
     createPage: async () => page('new', 'x'),
     pageMarkdown: async () => ({ markdown: '', truncated: false }),
     appendBlocks: async () => ({}),
+    blockChildren: async () => [],
+    setChecked: async () => ({}),
     ...over,
   };
 }
@@ -212,5 +214,25 @@ describe('modelo', () => {
   it('el texto con enlaces no se edita', () => {
     expect(isPlainText([{ type: 'text', plain_text: 'a', annotations: { bold: false, color: 'default' } }])).toBe(true);
     expect(isPlainText([{ type: 'text', plain_text: 'a', href: 'https://x' }])).toBe(false);
+  });
+});
+
+describe('inicio', () => {
+  const tareas = SOURCES[0];
+  const task = (id: string, estado: string, prioridad: string | null, fecha: string) => {
+    const p = page(id, id, estado);
+    p.properties.Prioridad = { type: 'select', select: prioridad ? { name: prioridad } : null };
+    p.properties['Fecha límite'] = { type: 'date', date: { start: fecha, end: null } };
+    return p;
+  };
+
+  it('ordena por prioridad y luego por fecha', () => {
+    const items = [task('sin', 'Por hacer', null, '2026-12-01'), task('baja', 'Por hacer', 'Baja', '2026-12-01'), task('alta', 'Por hacer', 'Alta', '2026-12-30')].map((p) => toItem(tareas, p));
+    expect(byPriority(items).map((i) => i.title)).toEqual(['alta', 'baja', 'sin']);
+  });
+
+  it('cuenta las hechas entre las de hoy', () => {
+    const pages = [task('a', 'Hecho', null, '2026-12-19'), task('b', 'Por hacer', null, '2026-12-19'), task('c', 'Hecho', null, '2026-12-18')];
+    expect(todayProgress(pages, schema, '2026-12-19')).toEqual({ done: 1, total: 2 });
   });
 });

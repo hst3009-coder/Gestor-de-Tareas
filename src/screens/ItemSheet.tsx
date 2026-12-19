@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { isPlainText, localDay, moveDate, patch, type NotionSchema, type PropertyPatch, type PropertyValue, type SchemaProperty } from '../notion/model';
-import type { Item } from '../notion/sources';
+import { isOpen, type Item } from '../notion/sources';
 import { trash, write } from '../notion/store';
+import { complete } from './actions';
 import { errorText, type Actions } from './context';
 import { PageContent } from './PageContent';
 import { Sheet } from './Sheet';
@@ -11,11 +12,16 @@ const EDITABLE = ['title', 'rich_text', 'select', 'status', 'date', 'checkbox', 
 const plain = (v: PropertyValue) => (v.title ?? v.rich_text ?? []).map((t) => t.plain_text).join('');
 
 /** Lo que no se puede editar aquí, en texto. `null` si no hay nada que mostrar. */
-function readOnlyText(v: PropertyValue): string | null {
+function readOnlyText(v: PropertyValue, titles: Map<string, string>): string | null {
   if (v.type === 'title' || v.type === 'rich_text') return plain(v) || null;
   if (v.type === 'multi_select') return v.multi_select?.map((o) => o.name).join(', ') || null;
   const raw = (v as unknown as Record<string, unknown>)[v.type];
-  if (v.type === 'relation' && Array.isArray(raw)) return raw.length ? `${raw.length} relacionadas` : null;
+  if (v.type === 'relation' && Array.isArray(raw)) {
+    if (!raw.length) return null;
+    // Nombres si están en la copia local; si falta alguno, solo la cantidad.
+    const names = raw.map((r: { id: string }) => titles.get(r.id));
+    return names.every(Boolean) ? names.join(', ') : `${raw.length} relacionadas`;
+  }
   if (v.type === 'formula' && raw && typeof raw === 'object') {
     const formula = raw as Record<string, unknown> & { type: string };
     const out = formula[formula.type];
@@ -95,7 +101,15 @@ function Field({ value, schema, onSave }: { value: PropertyValue; schema: Schema
   );
 }
 
-export function ItemSheet({ item, schema, actions, onClose }: { item: Item; schema: NotionSchema; actions: Actions; onClose: () => void }) {
+interface Props {
+  item: Item;
+  schema: NotionSchema;
+  titles: Map<string, string>;
+  actions: Actions;
+  onClose: () => void;
+}
+
+export function ItemSheet({ item, schema, titles, actions, onClose }: Props) {
   const { client, notify } = actions;
   const id = item.page.id;
   const draftKey = (name: string) => `draft:${id}:${name}`;
@@ -138,6 +152,7 @@ export function ItemSheet({ item, schema, actions, onClose }: { item: Item; sche
 
   return (
     <Sheet title={item.page.properties['Lista']?.select?.name ?? item.source.label} onClose={onClose}>
+      {item.priority && <span className={`n-pill p-${item.priority.toLowerCase()}`}>{item.priority}</span>}
       {Object.entries(drafts).map(([name, text]) => (
         <p className="n-banner" key={name}>
           No se guardó {name}: "{text}".{' '}
@@ -150,10 +165,10 @@ export function ItemSheet({ item, schema, actions, onClose }: { item: Item; sche
         const prop = schema.properties[name];
         const formatted = (value.type === 'title' || value.type === 'rich_text') && !isPlainText(value.title ?? value.rich_text);
         const editable = !!prop && EDITABLE.includes(value.type) && !formatted;
-        const shown = editable ? null : readOnlyText(value);
+        const shown = editable ? null : readOnlyText(value, titles);
         if (!editable && !shown) return null;
         return (
-          <label className="field" key={name}>
+          <label className={`field ${value.type === 'title' ? 'n-titlefield' : 'n-prop'}`} key={name}>
             <span>{name}</span>
             {editable ? (
               <Field
@@ -175,6 +190,18 @@ export function ItemSheet({ item, schema, actions, onClose }: { item: Item; sche
         );
       })}
       <PageContent pageId={id} actions={actions} />
+      {(item.source.statusProp || item.source.checkboxProp) && isOpen(item.source, item.page, schema) && (
+        <button
+          type="button"
+          className="btn primary n-wide"
+          onClick={() => {
+            complete(actions, item, schema);
+            onClose();
+          }}
+        >
+          Marcar como terminado
+        </button>
+      )}
       <div className="n-actions">
         {item.page.properties['URL']?.url?.startsWith('http') && (
           <a className="btn" href={item.page.properties['URL'].url} target="_blank" rel="noreferrer">
